@@ -513,6 +513,9 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("Native frame (test, NATIVE): the game and the renderer stop taking turns. Faster on "
                 + "some phones; turn it off if the game crashes after a minute", prefs.getBoolean("native_frame", false),
                 c -> prefs.edit().putBoolean("native_frame", c).apply()));
+        settings.addView(checkbox("Fix black fades (NATIVE): keeps the pictures the game copies for its fades, entrances, "
+                + "submissions and the winner screen (a bit slower)", prefs.getBoolean("black_fix", true),
+                c -> prefs.edit().putBoolean("black_fix", c).apply()));
         settings.addView(checkbox("Stretch the picture to fill the screen", prefs.getBoolean("stretch", false),
                 c -> prefs.edit().putBoolean("stretch", c).apply()));
         settings.addView(checkbox("Show an FPS counter in the game", prefs.getBoolean("show_fps", false),
@@ -1488,6 +1491,14 @@ public class LauncherActivity extends Activity {
             a.add("--wwe2k15_thermal_guard=" + prefs.getBoolean("thermal_guard", true));
             a.add("--wwe2k15_pacing=" + (prefs.getBoolean("pacing_fast", false) ? 1 : 0));
             a.add("--gpu_dynamic_shadows=" + prefs.getBoolean("shadows", false));
+            if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("black_fix", true)) {
+                // the NATIVE shortcuts that keep a resolved picture only on the GPU, defer it or drop it as "dead": the
+                // game's fades, entrances, submission and winner backgrounds draw such copies back and showed black
+                for (String f : new String[] {"gpu_native_truth_skip_writeback", "gpu_native_truth_skip_writeback_scaled",
+                        "gpu_native_truth_defer_dest_use", "gpu_native_truth_defer_dest_use_scaled",
+                        "gpu_native_truth_skip_repeat_resolves"}) a.add("--" + f + "=false");
+                a.add("--gpu_native_truth_drop_dead_resolves=0");
+            }
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("native_frame", false)) {
                 a.add("--gpu_native_frame=true");
                 a.add("--gpu_native_frame_answers_lean=true");
