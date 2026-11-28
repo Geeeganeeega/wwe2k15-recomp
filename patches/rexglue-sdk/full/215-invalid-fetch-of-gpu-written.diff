@@ -1,0 +1,55 @@
+WWE 2K15 Android: accept "invalid"-type texture fetch constants whose base page holds GPU-written data (gpu_allow_invalid_fetch_of_gpu_written, default on), as the PC port does. The game samples its own fade / post-processing render targets through such constants; rejecting them gave the black fades in entrances, after the pin, behind submissions and on the winner screen (with both renderers). Applies after 213.
+
+diff --git a/src/graphics/pipeline/texture/cache.cpp b/src/graphics/pipeline/texture/cache.cpp
+index 630b968..5d17647 100644
+--- a/src/graphics/pipeline/texture/cache.cpp
++++ b/src/graphics/pipeline/texture/cache.cpp
+@@ -35,6 +35,11 @@ REXCVAR_DECLARE(bool, vulkan_texture_load_direct_unscaled);
+ REXCVAR_DECLARE(bool, gpu_tex_planes_unwatched);  // (Session 95, r6tex: shared_memory.cpp)
+ #include <rex/math.h>
+ 
++REXCVAR_DEFINE_BOOL(gpu_allow_invalid_fetch_of_gpu_written, true, "GPU",
++                    "Accept \"invalid\"-type texture fetch constants whose base page holds data the GPU "
++                    "wrote (the title's own render-to-texture targets, such as post-processing and fade "
++                    "copies); every other invalid constant is still rejected");
++
+ REXCVAR_DEFINE_INT32(texture_cache_memory_limit_render_to_texture, 24, "GPU",
+                      "Texture cache memory limit for render-to-texture (MB)")
+     .range(1, 256)
+@@ -250,12 +255,19 @@ const TextureCache::LoadShaderInfo TextureCache::load_shader_info_[kLoadShaderCo
+     {4, 4, 16, 1},
+ };
+ 
++namespace {
++// wwe2k15 patch 215: the shared memory of the (single) texture cache, for the static
++// BindingInfoFromFetchConstant.
++rex::graphics::SharedMemory* g_fetch_shared_memory = nullptr;
++}  // namespace
++
+ TextureCache::TextureCache(const RegisterFile& register_file, SharedMemory& shared_memory,
+                            uint32_t draw_resolution_scale_x, uint32_t draw_resolution_scale_y)
+     : register_file_(register_file),
+       shared_memory_(shared_memory),
+       draw_resolution_scale_x_(draw_resolution_scale_x),
+       draw_resolution_scale_y_(draw_resolution_scale_y) {
++  g_fetch_shared_memory = &shared_memory;  // wwe2k15 patch 215: gpu_allow_invalid_fetch_of_gpu_written
+   assert_true(draw_resolution_scale_x >= 1);
+   assert_true(draw_resolution_scale_x <= kMaxDrawResolutionScaleAlongAxis);
+   assert_true(draw_resolution_scale_y >= 1);
+@@ -1734,6 +1746,16 @@ void TextureCache::BindingInfoFromFetchConstant(const xenos::xe_gpu_texture_fetc
+       if (REXCVAR_GET(gpu_allow_invalid_fetch_constants)) {
+         break;
+       }
++      if (REXCVAR_GET(gpu_allow_invalid_fetch_of_gpu_written) && g_fetch_shared_memory) {
++        // WWE 2K15 samples its own post-processing / fade render targets (resolve destinations)
++        // through "invalid"-type constants. Rejecting them blacks the frame out (fades, entrances,
++        // submissions, the winner screen); accepting every invalid constant samples stale asset
++        // memory. Accept only constants whose base page holds GPU-written data (the PC port's fix).
++        uint32_t page_base = fetch.base_address << 12;
++        if (page_base && g_fetch_shared_memory->IsRangeGpuWritten(page_base, 1u << 12)) {
++          break;
++        }
++      }
+       {
+         // wwe2k15 Android: some games hit this hundreds of times a second (WWE 2K15 in matches); writing every one to
+         // the log costs the GPU command thread real time. The first 20, then one in 10000.
