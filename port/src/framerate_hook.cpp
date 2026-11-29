@@ -403,6 +403,19 @@ void LogBlock(uint8_t* base, const char* what) {
   REXLOG_INFO("[wwe2k15][speed] {} timing block 0x{:08X}:{}", what, step30::kBlock, words);
 }
 
+// present_display_timing (android_gpu_profile.h) paces to present_target_fps: follow the game's rate word (60, or 30 in
+// its 30 FPS mode), as the WWE 2K14 port's android_pace.h does.
+void PublishTargetFps(uint8_t* base) {
+#if defined(__ANDROID__)
+  static uint32_t published = 0;
+  const uint32_t rate = REX_LOAD_U32(step30::kBlock + 8);
+  if (rate != published && rate >= 25 && rate <= 60) {
+    published = rate;
+    rex::cvar::SetFlagByName("present_target_fps", std::to_string(rate));
+  }
+#endif
+}
+
 void OnFrame(uint8_t* base) {
   enum class State { kWaiting, kActive, kOff };
   static State state = State::kWaiting;
@@ -446,6 +459,21 @@ void OnFrame(uint8_t* base) {
 
 }  // namespace wwe2k15::speed
 
+// Late-frame threshold (D3D library, sub_82BA4F98 = 2K14's sub_82CAA838, identical: r3 = device, r4 = percent in the
+// low 7 bits). A frame that finishes later than this share of a refresh waits for the next one: at 60 FPS that turns a
+// slightly late frame into a 33 ms hitch. With --wwe2k15_late_flip (default on) the threshold is 100 while the game
+// runs at 60, so late frames show at once (the WWE 2K16 Android port's LATE_FLIP; at 30 the game's value stays, as
+// there, because forcing it then gives uneven 38-44 FPS).
+REXCVAR_DEFINE_BOOL(wwe2k15_late_flip, true, "WWE2K15",
+                    "At 60 FPS a late frame is shown at once instead of waiting a whole refresh (fewer hitches)");
+REX_EXTERN(__imp__sub_82BA4F98);
+extern "C" REX_FUNC(sub_82BA4F98) {
+  if (REXCVAR_GET(wwe2k15_late_flip) && REX_LOAD_U32(wwe2k15::step30::kBlock + 8) == 60) {
+    ctx.r4.u32 = (ctx.r4.u32 & ~0x7Fu) | 100u;
+  }
+  __imp__sub_82BA4F98(ctx, base);
+}
+
 #if !defined(SVR_NATIVE_RENDERER)
 #if defined(__ANDROID__)
 void Wwe2k15TnPresentHook(PPCContext& ctx, uint8_t* base);  // tn_hooks.cpp: TRUE NATIVE's present hook (calls the game's)
@@ -453,6 +481,7 @@ void Wwe2k15TnPresentHook(PPCContext& ctx, uint8_t* base);  // tn_hooks.cpp: TRU
 extern "C" REX_FUNC(sub_82BADF20) {
   Wwe2k15OnGuestPresent(base);
   wwe2k15::speed::OnFrame(base);
+  wwe2k15::speed::PublishTargetFps(base);
 #if defined(__ANDROID__)
   Wwe2k15TnPresentHook(ctx, base);
 #else
