@@ -1,0 +1,48 @@
+WWE 2K15 Android: timer_queue_sleep for Android too (the WWE 2K14 port's Session 41 fix was Windows only). The timer queue's dispatch thread spin-waited for the kernel's 1 ms tick the whole session (Jarrod measured about 40 % of a core on a laptop); with timer_queue_sleep it now sleeps until the next item is due, at most 1 ms at a time. Less heat.
+
+diff --git a/src/core/timer_queue.cpp b/src/core/timer_queue.cpp
+index 832a77c..eedcfc9 100644
+--- a/src/core/timer_queue.cpp
++++ b/src/core/timer_queue.cpp
+@@ -10,6 +10,8 @@
+  */
+ 
+ #include <algorithm>
++#include <chrono>
++#include <thread>
+ #include <forward_list>
+ 
+ #include <disruptorplus/multi_threaded_claim_strategy.hpp>
+@@ -47,7 +49,7 @@
+ REXCVAR_DEFINE_BOOL(timer_queue_sleep, false, "Kernel",
+                     "wwe2k14 (Session 41): the timer queue's dispatch thread sleeps until its next "
+                     "timer is due or a new one is queued, instead of spin-waiting (Windows 10 1803+; "
+-                    "otherwise it keeps spinning)");
++                    "otherwise it keeps spinning; Android: sleeps at most 1 ms at a time, wwe2k15 patch 217)");
+ 
+ namespace dp = disruptorplus;
+ 
+@@ -111,6 +113,23 @@ class TimerQueue {
+         if (REXCVAR_GET(timer_queue_sleep) && SleepAvailable()) {
+           available = SleepUntilWork(next_sequence);
+         } else
++#else
++        // wwe2k15 Android patch 217: the same sleeping wait without Windows' waitable timer. The thread sleeps
++        // until the front item is due, at most 1 ms at a time (a newly queued item is picked up within 1 ms; the
++        // kernel's KeTimeStampBundle tick is 1 ms anyway), instead of spinning: on a phone the spin kept a CPU core
++        // busy the whole session (heat).
++        if (REXCVAR_GET(timer_queue_sleep)) {
++          available = claim_strategy_.last_published_after(next_sequence - 1);
++          if (available == next_sequence - 1) {
++            auto wait = std::chrono::duration_cast<clock::duration>(std::chrono::milliseconds(1));
++            if (!wait_queue_.empty()) {
++              auto remaining = wait_queue_.front()->due_ - clock::now();
++              if (remaining < wait) wait = remaining;
++            }
++            if (wait > clock::duration::zero()) std::this_thread::sleep_for(wait);
++            available = claim_strategy_.last_published_after(next_sequence - 1);
++          }
++        } else
+ #endif
+         {
+           available = claim_strategy_.wait_until_published(

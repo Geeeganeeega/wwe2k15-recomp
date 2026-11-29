@@ -1,0 +1,44 @@
+WWE 2K15 Android: the Vulkan pipeline creation threads run at nice 10 (vulkan_pipeline_creation_low_priority, default on; the PC port's patch, done with a nice value because the POSIX set_priority uses SCHED_FIFO). Fewer hitches while a new scene's shaders are built.
+
+diff --git a/src/graphics/vulkan/pipeline_cache.cpp b/src/graphics/vulkan/pipeline_cache.cpp
+index 7c949c6..96d86d4 100644
+--- a/src/graphics/vulkan/pipeline_cache.cpp
++++ b/src/graphics/vulkan/pipeline_cache.cpp
+@@ -9,6 +9,9 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#if !REX_PLATFORM_WIN32
++#include <sys/resource.h>
++#endif
+ #include "disk_pipeline_cache.h"  // wwe2k14 patch (Session 63)
+ #include "spirv_opt_store.h"     // wwe2k14 patch (Session 70)
+ #include "../pipeline/shader/translation_store.h"  // wwe2k14 patch (Session 92, M6)
+@@ -63,6 +66,10 @@
+ #include <rex/ui/vulkan/util.h>
+ #include "native/shader_swap.h"  // wwe2k14 patch (Session 72, gpu_native_shader_swap)
+ 
++REXCVAR_DEFINE_BOOL(vulkan_pipeline_creation_low_priority, true, "GPU/Vulkan",
++                    "Run the pipeline creation threads below normal priority (nice 10 on Android) so that building "
++                    "pipelines does not take CPU time from the game threads (wwe2k15 patch 218)")
++    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+ REXCVAR_DEFINE_INT32(
+     vulkan_pipeline_creation_threads, -1, "GPU/Vulkan",
+     "Number of pipeline creation threads for Vulkan async pipeline creation (-1 for auto)")
+@@ -632,7 +639,15 @@ bool VulkanPipelineCache::Initialize() {
+     }
+     for (size_t i = 0; i < creation_thread_count; ++i) {
+       std::unique_ptr<rex::thread::Thread> creation_thread =
+-          rex::thread::Thread::Create({}, [this, i]() { CreationThread(i); });
++          rex::thread::Thread::Create({}, [this, i]() {
++#if !REX_PLATFORM_WIN32
++            // wwe2k15 Android patch 218 (the PC port's pipeline-threads-low-priority, done with a nice value: the
++            // POSIX set_priority uses SCHED_FIFO): the pipeline threads (3/4 of the cores) run below the game's
++            // threads, so building shaders for a new scene does not take CPU time from the game (hitches).
++            if (REXCVAR_GET(vulkan_pipeline_creation_low_priority)) setpriority(PRIO_PROCESS, 0, 10);
++#endif
++            CreationThread(i);
++          });
+       assert_not_null(creation_thread);
+       creation_thread->set_name("Vulkan Pipelines");
+       creation_threads_.push_back(std::move(creation_thread));
