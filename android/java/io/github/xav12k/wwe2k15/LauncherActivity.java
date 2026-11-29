@@ -611,6 +611,8 @@ public class LauncherActivity extends Activity {
                 prefs.getInt("touch_opacity", 1), i -> prefs.edit().putInt("touch_opacity", i).apply()));
         settings.addView(spinnerRow("Touch button size", new String[] {"Small", "Medium", "Large"},
                 prefs.getInt("touch_size", 1), i -> prefs.edit().putInt("touch_size", i).apply()));
+        settings.addView(spinnerRow("Control shadow", new String[] {"Off", "Soft", "Strong"},
+                prefs.getInt("touch_shadow", 1), i -> prefs.edit().putInt("touch_shadow", i).apply()));
         settings.addView(button("Edit touch layout…", v -> startActivity(new Intent(this, TouchLayoutActivity.class))), wrap(dp(4)));
         settings.addView(checkbox("Vibrate when a touch button is pressed", prefs.getBoolean("touch_vibrate", true),
                 c -> prefs.edit().putBoolean("touch_vibrate", c).apply()));
