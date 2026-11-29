@@ -80,6 +80,7 @@ inline const std::vector<KV>& NativeFlags() {
       // (gpu_native_frame: launcher switch, off by default - on the Poco F5 every Turnip run and one Qualcomm run ended in
       // "device lost" within a minute after it came in, and it gave no FPS there)
       // The 2K16 port's "CPU fast path, safe part" and its GPU-wait sleep (cooler than spinning)
+      KV{"vulkan_async_skip_incomplete_frames_max", "8"},  // SDK patch 216 (2K16): held frames stop turning fades black
       KV{"gpu_type0_block_split", "true"}, KV{"vulkan_reuse_texture_bindings", "true"},
       KV{"vulkan_sampler_param_cache", "true"}, KV{"vulkan_viewport_info_cache", "true"},
       KV{"gpu_request_textures_skip_unchanged", "true"}, KV{"gpu_wait_reg_mem_sleep_us", "50"},
