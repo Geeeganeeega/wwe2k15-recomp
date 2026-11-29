@@ -1,0 +1,137 @@
+diff --git a/src/kernel/xam/apps/xgi_app.cpp b/src/kernel/xam/apps/xgi_app.cpp
+index 2b222da..0b482aa 100644
+--- a/src/kernel/xam/apps/xgi_app.cpp
++++ b/src/kernel/xam/apps/xgi_app.cpp
+@@ -13,6 +13,9 @@
+ #include <rex/logging.h>
+ #include <rex/thread.h>
+ 
++#include <rex/cvar.h>
++REXCVAR_DECLARE(bool, xam_fake_live);
++
+ namespace rex {
+ namespace kernel {
+ namespace xam {
+@@ -446,6 +449,10 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       return X_E_SUCCESS;
+     }
+   }
++  if (REXCVAR_GET(xam_fake_live) && message == 0x000B0013) {
++    REXKRNL_DEBUG("XGI message {:08X} answered success (xam_fake_live)", message);
++    return X_E_SUCCESS;
++  }
+   REXKRNL_ERROR(
+       "Unimplemented XGI message app={:08X}, msg={:08X}, arg1={:08X}, "
+       "arg2={:08X}",
+diff --git a/src/kernel/xam/apps/xlivebase_app.cpp b/src/kernel/xam/apps/xlivebase_app.cpp
+index 7344cdd..dc71e41 100644
+--- a/src/kernel/xam/apps/xlivebase_app.cpp
++++ b/src/kernel/xam/apps/xlivebase_app.cpp
+@@ -14,6 +14,9 @@
+ #include <rex/logging.h>
+ #include <rex/thread.h>
+ 
++#include <rex/cvar.h>
++REXCVAR_DECLARE(bool, xam_fake_live);
++
+ namespace rex {
+ namespace kernel {
+ namespace xam {
+@@ -79,6 +82,11 @@ X_HRESULT XLiveBaseApp::DispatchMessageSync(uint32_t message, uint32_t buffer_pt
+       return X_E_SUCCESS;
+     }
+   }
++  if (REXCVAR_GET(xam_fake_live) && (message == 0x00058009 || message == 0x00058035)) {
++    // Asked while signed in to "Live" (xam_fake_live): failing them made the title drop to "network error".
++    REXKRNL_DEBUG("XLIVEBASE message {:08X} answered success (xam_fake_live)", message);
++    return X_E_SUCCESS;
++  }
+   REXKRNL_ERROR(
+       "Unimplemented XLIVEBASE message app={:08X}, msg={:08X}, arg1={:08X}, "
+       "arg2={:08X}",
+diff --git a/src/kernel/xam/xam_net.cpp b/src/kernel/xam/xam_net.cpp
+index 3318699..badbd4e 100644
+--- a/src/kernel/xam/xam_net.cpp
++++ b/src/kernel/xam/xam_net.cpp
+@@ -14,6 +14,7 @@
+ 
+ #include <algorithm>
+ #include <atomic>
++#include <chrono>
+ #include <cerrno>
+ #include <cstring>
+ #include <string>
+@@ -291,6 +292,31 @@ u32 NetDll_XNetGetOpt_entry(u32 one, u32 option_id, mapped_void buffer_ptr,
+   }
+ }
+ 
++// Session keys (online matches): XNetCreateKey makes a session id (XNKID, 8 bytes; first byte 0x8x = online peer)
++// and its key exchange key (XNKEY, 16 bytes); register / unregister only have to succeed. The stubs left the
++// title's buffers untouched and made it report a network error.
++u32 NetDll_XNetCreateKey_entry(u32 caller, mapped_void xnkid_ptr, mapped_void xnkey_ptr) {
++  static std::atomic<uint64_t> counter{0x9E3779B97F4A7C15ull};
++  auto fill = [](uint8_t* p, int n) {
++    for (int i = 0; i < n; ++i) {
++      uint64_t x = counter.fetch_add(0x9E3779B97F4A7C15ull) ^ static_cast<uint64_t>(
++                                                                 std::chrono::steady_clock::now().time_since_epoch().count());
++      x ^= x >> 31; x *= 0xBF58476D1CE4E5B9ull; x ^= x >> 29;
++      p[i] = static_cast<uint8_t>(x);
++    }
++  };
++  if (xnkid_ptr) {
++    auto* id = static_cast<uint8_t*>(xnkid_ptr);
++    fill(id, 8);
++    id[0] = static_cast<uint8_t>((id[0] & 0x0F) | 0x80);
++  }
++  if (xnkey_ptr) fill(static_cast<uint8_t*>(xnkey_ptr), 16);
++  if (NetLogOn()) REXKRNL_INFO("[net] XNetCreateKey: session key made");
++  return 0;
++}
++u32 NetDll_XNetRegisterKey_entry(u32 caller, mapped_void xnkid_ptr, mapped_void xnkey_ptr) { return 0; }
++u32 NetDll_XNetUnregisterKey_entry(u32 caller, mapped_void xnkid_ptr) { return 0; }
++
+ u32 NetDll_XNetRandom_entry(u32 caller, mapped_void buffer_ptr, u32 length) {
+   // For now, constant values.
+   // This makes replicating things easier.
+@@ -927,7 +953,7 @@ i32 NetDll_select_entry(i32 caller, i32 nfds, ppc_ptr_t<x_fd_set> readfds,
+   int ret = select(nfds, readfds ? &native_readfds : nullptr, writefds ? &native_writefds : nullptr,
+                    exceptfds ? &native_exceptfds : nullptr, timeout_in);
+   if (ret < 0) XThread::SetLastError(WsaError());
+-  if (ret != 0 && NetLogOn())
++  if (ret < 0 && NetLogOn())
+     REXKRNL_INFO("[net] select(read {}, write {}, except {}) = {} (errno {})", host_readfds.count, host_writefds.count,
+                  host_exceptfds.count, ret, ret < 0 ? NetErrno() : 0);
+   if (readfds) {
+@@ -1058,6 +1084,9 @@ REX_EXPORT(__imp__NetDll_XNetStartup, rex::kernel::xam::NetDll_XNetStartup_entry
+ REX_EXPORT(__imp__NetDll_XNetCleanup, rex::kernel::xam::NetDll_XNetCleanup_entry)
+ REX_EXPORT(__imp__NetDll_XNetGetOpt, rex::kernel::xam::NetDll_XNetGetOpt_entry)
+ REX_EXPORT(__imp__NetDll_XNetRandom, rex::kernel::xam::NetDll_XNetRandom_entry)
++REX_EXPORT(__imp__NetDll_XNetCreateKey, rex::kernel::xam::NetDll_XNetCreateKey_entry)
++REX_EXPORT(__imp__NetDll_XNetRegisterKey, rex::kernel::xam::NetDll_XNetRegisterKey_entry)
++REX_EXPORT(__imp__NetDll_XNetUnregisterKey, rex::kernel::xam::NetDll_XNetUnregisterKey_entry)
+ REX_EXPORT(__imp__NetDll_WSAStartup, rex::kernel::xam::NetDll_WSAStartup_entry)
+ REX_EXPORT(__imp__NetDll_WSACleanup, rex::kernel::xam::NetDll_WSACleanup_entry)
+ REX_EXPORT(__imp__NetDll_WSAGetLastError, rex::kernel::xam::NetDll_WSAGetLastError_entry)
+@@ -1148,7 +1177,6 @@ REX_EXPORT_STUB(__imp__NetDll_XHttpShutdown);
+ REX_EXPORT_STUB(__imp__NetDll_XHttpStartup);
+ REX_EXPORT_STUB(__imp__NetDll_XHttpWriteData);
+ REX_EXPORT_STUB(__imp__NetDll_XNetConnect);
+-REX_EXPORT_STUB(__imp__NetDll_XNetCreateKey);
+ REX_EXPORT_STUB(__imp__NetDll_XNetDnsReverseLookup);
+ REX_EXPORT_STUB(__imp__NetDll_XNetDnsReverseRelease);
+ REX_EXPORT_STUB(__imp__NetDll_XNetGetBroadcastVersionStatus);
+@@ -1158,14 +1186,12 @@ REX_EXPORT_STUB(__imp__NetDll_XNetGetXnAddrPlatform);
+ REX_EXPORT_STUB(__imp__NetDll_XNetInAddrToServer);
+ REX_EXPORT_STUB(__imp__NetDll_XNetQosGetListenStats);
+ REX_EXPORT_STUB(__imp__NetDll_XNetQosLookup);
+-REX_EXPORT_STUB(__imp__NetDll_XNetRegisterKey);
+ REX_EXPORT_STUB(__imp__NetDll_XNetReplaceKey);
+ REX_EXPORT_STUB(__imp__NetDll_XNetServerToInAddr);
+ REX_EXPORT_STUB(__imp__NetDll_XNetSetOpt);
+ REX_EXPORT_STUB(__imp__NetDll_XNetStartupEx);
+ REX_EXPORT_STUB(__imp__NetDll_XNetTsAddrToInAddr);
+ REX_EXPORT_STUB(__imp__NetDll_XNetUnregisterInAddr);
+-REX_EXPORT_STUB(__imp__NetDll_XNetUnregisterKey);
+ REX_EXPORT_STUB(__imp__NetDll_XmlDownloadContinue);
+ REX_EXPORT_STUB(__imp__NetDll_XmlDownloadGetParseTime);
+ REX_EXPORT_STUB(__imp__NetDll_XmlDownloadGetReceivedDataSize);
