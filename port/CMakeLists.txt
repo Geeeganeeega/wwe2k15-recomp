@@ -44,6 +44,7 @@ endif()
 if(ANDROID)
     list(APPEND WWE2K15_SOURCES src/resolve_coherency.cpp)  # created superstars / attires: readback while untiling
     list(APPEND WWE2K15_SOURCES src/tiling_hooks.cpp)  # the scene without MSAA (hooks in the generated sub_82B1D550)
+    list(APPEND WWE2K15_SOURCES src/online_revival.cpp)  # online revival server (hook in the generated sub_8295FD80)
     list(APPEND WWE2K15_SOURCES src/crowd_batch.cpp)  # the stands crowd: batched (one draw per group), thinner or hidden
     list(APPEND WWE2K15_SOURCES src/tn_hooks.cpp)  # TRUE NATIVE (the 2K14 port's D3D layer), on by itself on Mali GPUs
     # A shared library: SDL's Java activity (GameActivity.java) loads libmain.so and calls SDL_main (the SDK's
