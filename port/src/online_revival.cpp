@@ -21,6 +21,11 @@
 #include <cstdio>
 #include <cstring>
 
+#if !defined(_WIN32)
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+
 REXCVAR_DEFINE_BOOL(wwe2k15_online_revival, true, "WWE2K15",
                     "Online: use the revival server (the online-revival default.xex's changes, on TU4)");
 REXCVAR_DEFINE_STRING(wwe2k15_online_server, "159.203.95.231", "WWE2K15", "Online: the revival server's IPv4 address");
@@ -41,12 +46,8 @@ bool ServerAddress(uint32_t& ip) {
 }
 
 void WriteServerString(uint8_t* base) {
-  static int state = 0;  // 0 not yet, 1 written, 2 left alone
+  static int state = 0;  // 0 not yet, 1 written, 2 left alone (one thread at a time reaches it: the online menus)
   if (state) {
-    if (state == 1) {  // keep it written (the game never writes it, but cheap)
-      const std::string s = REXCVAR_GET(wwe2k15_online_server);
-      std::memcpy(base + kServerString, s.data(), s.size());
-    }
     return;
   }
   uint32_t ip;
@@ -62,6 +63,17 @@ void WriteServerString(uint8_t* base) {
     state = 2;
     return;
   }
+  // The string is in the image's read-only data: make its host page writable first (it crashed without this).
+#if !defined(_WIN32)
+  const uintptr_t page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE));
+  const uintptr_t start = reinterpret_cast<uintptr_t>(slot) & ~(page - 1);
+  const uintptr_t end = (reinterpret_cast<uintptr_t>(slot) + 16 + page - 1) & ~(page - 1);
+  if (mprotect(reinterpret_cast<void*>(start), end - start, PROT_READ | PROT_WRITE) != 0) {
+    REXLOG_WARN("[wwe2k15][online] could not make the server address writable: revival server not used");
+    state = 2;
+    return;
+  }
+#endif
   const std::string s = REXCVAR_GET(wwe2k15_online_server);
   std::memset(slot, 0, 16);
   std::memcpy(slot, s.data(), s.size());
