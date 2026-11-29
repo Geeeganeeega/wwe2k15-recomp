@@ -527,6 +527,9 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("No MSAA (NATIVE): the game draws its 3D scene without anti-aliasing, so the NATIVE "
                 + "renderer can draw matches and entrances itself (much faster; edges a little sharper)",
                 prefs.getBoolean("no_msaa", true), c -> prefs.edit().putBoolean("no_msaa", c).apply()));
+        settings.addView(checkbox("Online (test): the game sees your profile as signed in to Xbox Live and goes to "
+                + "the fan revival server. Turn it off if menus freeze or the game crashes", prefs.getBoolean("online", false),
+                c -> prefs.edit().putBoolean("online", c).apply()));
         settings.addView(checkbox("Depth of field (the blur of out-of-focus areas in entrances and replays; off is faster)",
                 prefs.getBoolean("dof", false), c -> prefs.edit().putBoolean("dof", c).apply()));
         settings.addView(checkbox("Stretch the picture to fill the screen", prefs.getBoolean("stretch", false),
@@ -1518,6 +1521,7 @@ public class LauncherActivity extends Activity {
                         "gpu_native_own_crowd_all", "gpu_native_crowd_input"}) a.add("--" + f + "=false");
             }
             a.add("--gpu_depth_of_field=" + prefs.getBoolean("dof", false));  // (the 2K16 port's DoF option)
+            a.add("--xam_fake_live=" + prefs.getBoolean("online", false));  // SDK patch 219 (online revival)
             a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("black_fix", true)) {
                 // the NATIVE shortcuts that keep a resolved picture only on the GPU, defer it or drop it as "dead": the

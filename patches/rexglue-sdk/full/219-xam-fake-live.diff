@@ -1,0 +1,84 @@
+diff --git a/src/kernel/xam/xam_net.cpp b/src/kernel/xam/xam_net.cpp
+index 58e36a4..2ab1335 100644
+--- a/src/kernel/xam/xam_net.cpp
++++ b/src/kernel/xam/xam_net.cpp
+@@ -32,6 +32,9 @@
+ #include <rex/system/xsocket.h>
+ #include <rex/system/xthread.h>
+ #include <rex/system/xtypes.h>
++#include <rex/cvar.h>
++
++REXCVAR_DECLARE(bool, xam_fake_live);
+ 
+ #if REX_PLATFORM_WIN32
+ // NOTE: must be included last as it expects windows.h to already be included.
+@@ -456,6 +459,10 @@ u32 NetDll_XNetGetTitleXnAddr_entry(u32 caller, ppc_ptr_t<XNADDR> addr_ptr) {
+ 
+   std::memset(addr_ptr->abOnline, 0, 20);
+ 
++  if (REXCVAR_GET(xam_fake_live)) {
++    return XnAddrStatus::XNET_GET_XNADDR_STATIC | XnAddrStatus::XNET_GET_XNADDR_DNS |
++           XnAddrStatus::XNET_GET_XNADDR_ONLINE;
++  }
+   return XnAddrStatus::XNET_GET_XNADDR_STATIC;
+ }
+ 
+@@ -506,6 +513,10 @@ struct XEthernetStatus {
+ };
+ 
+ u32 NetDll_XNetGetEthernetLinkStatus_entry(u32 caller) {
++  if (REXCVAR_GET(xam_fake_live)) {
++    return XEthernetStatus::XNET_ETHERNET_LINK_ACTIVE | XEthernetStatus::XNET_ETHERNET_LINK_100MBPS |
++           XEthernetStatus::XNET_ETHERNET_LINK_FULL_DUPLEX;
++  }
+   return 0;
+ }
+ 
+diff --git a/src/kernel/xam/xam_user.cpp b/src/kernel/xam/xam_user.cpp
+index 8778066..7cecc91 100644
+--- a/src/kernel/xam/xam_user.cpp
++++ b/src/kernel/xam/xam_user.cpp
+@@ -29,6 +29,16 @@
+ #include <rex/system/xtypes.h>
+ 
+ REXCVAR_DEFINE_UINT32(user_language, 1, "Kernel", "User's language ID");
++REXCVAR_DEFINE_BOOL(xam_fake_live, false, "Kernel",
++                    "Report profile 0 as signed in to Xbox Live with every privilege (for a title's own revival "
++                    "server; no real Xbox Live service is provided)");
++
++namespace {
++uint32_t LiveSigninState(uint32_t state) {
++  // 1 = signed in locally, 2 = signed in to Xbox Live
++  return (state == 1 && REXCVAR_GET(xam_fake_live)) ? 2 : state;
++}
++}  // namespace
+ 
+ namespace rex {
+ namespace kernel {
+@@ -70,7 +80,7 @@ u32 XamUserGetSigninState_entry(u32 user_index) {
+   if (user_index < 4) {
+     if (user_index == 0) {
+       const auto& user_profile = REX_KERNEL_STATE()->user_profile();
+-      signin_state = user_profile->signin_state();
++      signin_state = LiveSigninState(user_profile->signin_state());
+     }
+   }
+   return signin_state;
+@@ -98,7 +108,7 @@ i32 XamUserGetSigninInfo_entry(u32 user_index, u32 flags, ppc_ptr_t<X_USER_SIGNI
+ 
+   const auto& user_profile = REX_KERNEL_STATE()->user_profile();
+   info->xuid = user_profile->xuid();
+-  info->signin_state = user_profile->signin_state();
++  info->signin_state = LiveSigninState(user_profile->signin_state());
+   rex::string::copy_truncating(info->name, user_profile->name(), rex::countof(info->name));
+   return X_E_SUCCESS;
+ }
+@@ -383,7 +393,7 @@ u32 XamUserCheckPrivilege_entry(u32 user_index, u32 mask, mapped_u32 out_value)
+   }
+ 
+   // If we deny everything, games should hopefully not try to do stuff.
+-  *out_value = 0;
++  *out_value = REXCVAR_GET(xam_fake_live) ? 1 : 0;
+   return X_ERROR_SUCCESS;
+ }
+ 
