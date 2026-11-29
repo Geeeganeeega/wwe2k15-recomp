@@ -33,7 +33,8 @@ import android.view.WindowManager;
  * lands; push it to the ring to run), the D-pad around its TAUNT tile, the right stick (move the opponent; tap = store
  * a finisher) and Y X A B. The game's own menus work with the stick, A and B.
  *
- * Look ("Ice White glossy", made by Shadow Xavier): white glossy controls, each in a thin slot ring, with a soft dark
+ * Look ("Emerald Chrome", made by Shadow Xavier): silver chrome rims, dark green-black bodies, neon green labels and an
+ * emerald MENU orb, each control in a thin green slot ring, with a soft dark
  * shadow and halo so they stay visible over bright arenas ("Control shadow": off / soft / strong). Every piece is
  * drawn once into a cached Bitmap when the layout, size or shadow setting changes; onDraw only blits them.
  *
@@ -83,7 +84,9 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     // Shapes.
     private static final int SH_CIRCLE = 0, SH_SQUARE = 1, SH_PILL = 2, SH_FACE = 3, SH_SMALL = 4, SH_ORB = 5;
     // Face button colours: rim (two tones) and letter.
-    private static final int INK = 0xFF1D2A3A, BRAND = 0xFFF0162F, GREEN = 0xFF22C55E;
+    private static final int INK = 0xFF04200F, BRAND = 0xFF2ECC71, GREEN = 0xFF22C55E, NEON = 0xFF9DFFAE;
+    // Emerald Chrome: silver rims (sweep), dark green-black bodies, neon green labels.
+    private static final int[] SILVER = {0xFF7D858D, 0xFFFFFFFF, 0xFF9AA3AB, 0xFFE9EDF0, 0xFF7D858D};
     private static int[] faceColors(int id) {
         switch (id) {
             case 3: return new int[] {0xFFFFD84A, 0xFFE0A100, 0xFFFFE14D};   // Y
@@ -93,7 +96,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         }
     }
 
-    // Default layout ("Ice White glossy"): x / y = the centre in % of a 2400x1080 screen's width / height, d = the
+    // Default layout ("Emerald Chrome", same spots as "Ice White"): x / y = the centre in % of a 2400x1080 screen's width / height, d = the
     // button's diameter in % of the height, s = its slot ring's. Stored as distances from the nearer side edge in
     // screen heights (left / right controls) or from the centre line (the middle ones), so the clusters stay on
     // their edges on every screen shape.
@@ -827,7 +830,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
 
     // ---- the cached pictures ----
 
-    private static final int TAG_RED = 0xFFB0081C, SLOT = 0x403C5A82;
+    private static final int TAG_RED = 0xFFB0081C, SLOT = 0x4050E66E;  // rgba(80,230,110,.25)
     private int builtHeight, builtShadow = -1;
 
     private Typeface heavyItalic() {
@@ -919,7 +922,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         s.draw(cv, p);
     }
 
-    /** A thin slot ring (1.5 dp, rgba(60,90,130,.25)) with a 1 dp dark outline just outside it and a light halo. */
+    /** A thin slot ring (1.5 dp, rgba(80,230,110,.25)) with a 1 dp dark outline just outside it and a light halo. */
     private Bitmap slotRing(float r) {
         int side = (int) Math.ceil(2 * r + 2 * 12 * dp);
         Bitmap bmp = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
@@ -943,15 +946,17 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         return bmp;
     }
 
-    private static int darker(int color, boolean pressedLook) {
+    /** Pressed: the green parts 15 % brighter (greys, chrome and the face letters' colours stay as they are). */
+    private static int lit(int color, boolean pressedLook) {
         if (!pressedLook) return color;
-        float k = 0.92f;
-        return Color.argb(Color.alpha(color), Math.round(Color.red(color) * k), Math.round(Color.green(color) * k),
-                Math.round(Color.blue(color) * k));
+        int r = Color.red(color), g = Color.green(color), bl = Color.blue(color);
+        if (g <= r || g <= bl) return color;
+        return Color.argb(Color.alpha(color), Math.min(255, Math.round(r * 1.15f)), Math.min(255, Math.round(g * 1.15f)),
+                Math.min(255, Math.round(bl * 1.15f)));
     }
-    private static int[] darker(int[] colors, boolean pressedLook) {
+    private static int[] lit(int[] colors, boolean pressedLook) {
         int[] out = new int[colors.length];
-        for (int i = 0; i < colors.length; ++i) out[i] = darker(colors[i], pressedLook);
+        for (int i = 0; i < colors.length; ++i) out[i] = lit(colors[i], pressedLook);
         return out;
     }
 
@@ -962,6 +967,11 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         t.setTextSize(size);
         t.setTextAlign(Paint.Align.CENTER);
         t.setLetterSpacing(spacingEm);
+        return t;
+    }
+    /** Green text and coloured letters: black 40 %, 2 dp blur, 1 dp down. */
+    private Paint shaded(Paint t) {
+        t.setShadowLayer(2 * dp, 0, dp, 0x66000000);
         return t;
     }
     private static void centerText(Canvas cv, String s, float cx, float cy, Paint t, float maxW) {
@@ -986,7 +996,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
                 RectF box = new RectF(cx - r, cy - r, cx + r, cy + r);
                 shadow(cv, (c2, sp) -> c2.drawRoundRect(box, rad, rad, sp), pressedLook);
                 p.setShader(new LinearGradient(0, box.top, 0, box.bottom,
-                        darker(new int[] {0xFFFFFFFF, 0xFFD8E0EA, 0xFFB9C5D3}, pressedLook), new float[] {0f, 0.55f, 1f},
+                        lit(new int[] {0xFF2A3A2E, 0xFF0E1610, 0xFF040705}, pressedLook), new float[] {0f, 0.55f, 1f},
                         Shader.TileMode.CLAMP));
                 cv.drawRoundRect(box, rad, rad, p);
                 // glossy highlight over the top third
@@ -999,44 +1009,45 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
                 cv.drawRect(box.left, box.top, box.right, box.top + 2 * r / 3f, p);
                 cv.restore();
                 p.setShader(null);
-                centerText(cv, b.label, cx, cy, label(INK, heavyCondensed(), 2 * r * 0.46f, 0f), 2 * r * 0.8f);
+                centerText(cv, b.label, cx, cy, shaded(label(lit(NEON, pressedLook), heavyCondensed(), 2 * r * 0.46f, 0f)),
+                        2 * r * 0.8f);
                 break;
             }
             case SH_PILL: {
                 RectF box = new RectF(cx - r, cy - hh, cx + r, cy + hh);
                 shadow(cv, (c2, sp) -> c2.drawRoundRect(box, hh, hh, sp), pressedLook);
-                p.setShader(new LinearGradient(0, box.top, 0, box.bottom, darker(0xFFFFFFFF, pressedLook),
-                        darker(0xFFDDE5EE, pressedLook), Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, box.top, 0, box.bottom, lit(0xFF1A221C, pressedLook),
+                        lit(0xFF050806, pressedLook), Shader.TileMode.CLAMP));
                 cv.drawRoundRect(box, hh, hh, p);
                 p.setShader(null);
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(1.5f * dp);
                 p.setColor(SLOT);
                 cv.drawRoundRect(box, hh, hh, p);
-                centerText(cv, b.label, cx, cy, label(INK, Typeface.create(Typeface.DEFAULT, Typeface.BOLD),
-                        2 * hh * 0.48f, 0.15f), 2 * r * 0.8f);
+                centerText(cv, b.label, cx, cy, shaded(label(lit(NEON, pressedLook),
+                        Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 2 * hh * 0.48f, 0.15f)), 2 * r * 0.8f);
                 break;
             }
-            case SH_SMALL: {  // LS / RS: chrome ring, white centre
+            case SH_SMALL: {  // LS / RS: silver chrome ring, dark centre, green text
                 shadow(cv, (c2, sp) -> c2.drawCircle(cx, cy, r, sp), pressedLook);
                 p.setShader(new android.graphics.SweepGradient(cx, cy,
-                        darker(new int[] {0xFF9FB3C8, 0xFFFFFFFF, 0xFF9FB3C8, 0xFFE6EEF6, 0xFF9FB3C8}, pressedLook), null));
+                        SILVER, null));
                 cv.drawCircle(cx, cy, r, p);
                 p.setShader(null);
-                p.setColor(darker(0xFFFFFFFF, pressedLook));
+                p.setColor(0xFF050806);
                 cv.drawCircle(cx, cy, r * 0.80f, p);
-                centerText(cv, b.label, cx, cy, label(INK, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 2 * r * 0.38f,
-                        0f), 2 * r * 0.7f);
+                centerText(cv, b.label, cx, cy, shaded(label(lit(NEON, pressedLook),
+                        Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 2 * r * 0.38f, 0f)), 2 * r * 0.7f);
                 break;
             }
-            case SH_ORB: {  // MENU: soft blue glow, glossy blue orb
-                p.setColor(0x8C64AAFF);
+            case SH_ORB: {  // MENU: emerald glow (stronger while pressed), glossy emerald orb
+                p.setColor(pressedLook ? 0xD92ECC71 : 0x992ECC71);
                 p.setMaskFilter(new BlurMaskFilter(18 * dp, BlurMaskFilter.Blur.NORMAL));
                 cv.drawCircle(cx, cy, r, p);
                 p.setMaskFilter(null);
                 shadow(cv, (c2, sp) -> c2.drawCircle(cx, cy, r, sp), pressedLook);
                 p.setShader(new RadialGradient(cx, cy - r * 0.35f, r * 1.45f,
-                        darker(new int[] {0xFFFFFFFF, 0xFFBCD7F2, 0xFF6F9CCF}, pressedLook), new float[] {0f, 0.5f, 1f},
+                        lit(new int[] {0xFFE9FFF0, 0xFF2ECC71, 0xFF0B4D24}, pressedLook), new float[] {0f, 0.5f, 1f},
                         Shader.TileMode.CLAMP));
                 cv.drawCircle(cx, cy, r, p);
                 // glossy highlight over the top 42 %
@@ -1045,17 +1056,17 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
                 cv.drawOval(hl, p);
                 p.setShader(null);
                 centerText(cv, b.label, cx, cy + r * 0.04f, label(INK, Typeface.create(Typeface.DEFAULT, Typeface.BOLD),
-                        2 * r * 0.13f, 0.12f), 2 * r * 0.75f);
+                        2 * r * 0.13f, 0.1f), 2 * r * 0.75f);
                 break;
             }
-            case SH_FACE: {  // Y X A B: coloured metallic rim, dark centre, coloured letter, glossy top
+            case SH_FACE: {  // Y X A B: silver chrome rim, dark centre, coloured letter, glossy top
                 int[] fc = faceColors(b.id);
                 shadow(cv, (c2, sp) -> c2.drawCircle(cx, cy, r, sp), pressedLook);
                 p.setShader(new android.graphics.SweepGradient(cx, cy,
-                        darker(new int[] {fc[0], 0xFFFFFFFF, fc[1], fc[0], fc[1], fc[0]}, pressedLook), null));
+                        SILVER, null));
                 cv.drawCircle(cx, cy, r, p);
                 p.setShader(null);
-                p.setColor(darker(INK, pressedLook));
+                p.setColor(0xFF060807);
                 cv.drawCircle(cx, cy, r * 0.70f, p);
                 Paint lt = label(fc[2], heavy(), 2 * r * 0.46f, 0f);
                 lt.setShadowLayer(2 * dp, 0, dp, 0x66000000);
@@ -1074,24 +1085,25 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             }
             default: {  // SH_CIRCLE: LT / RT
                 shadow(cv, (c2, sp) -> c2.drawCircle(cx, cy, r, sp), pressedLook);
-                p.setShader(new RadialGradient(cx, cy - r * 0.3f, r * 1.3f, darker(0xFFFFFFFF, pressedLook),
-                        darker(0xFFD5DDE6, pressedLook), Shader.TileMode.CLAMP));
+                p.setShader(new RadialGradient(cx, cy - r * 0.3f, r * 1.3f, lit(0xFF1F2A22, pressedLook),
+                        lit(0xFF050806, pressedLook), Shader.TileMode.CLAMP));
                 cv.drawCircle(cx, cy, r, p);
                 p.setShader(null);
-                // 2 dp white highlight along the top edge
+                // thin white highlight along the top edge (white 18 %)
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(2 * dp);
-                p.setColor(0xE6FFFFFF);
+                p.setColor(0x2EFFFFFF);
                 cv.drawArc(new RectF(cx - r + dp, cy - r + dp, cx + r - dp, cy + r - dp), 200, 140, false, p);
                 p.setStyle(Paint.Style.FILL);
-                centerText(cv, b.label, cx, cy, label(INK, heavy(), 2 * r * 0.40f, 0f), 2 * r * 0.75f);
+                centerText(cv, b.label, cx, cy, shaded(label(lit(NEON, pressedLook), heavy(), 2 * r * 0.40f, 0f)),
+                        2 * r * 0.75f);
                 break;
             }
         }
         return bmp;
     }
 
-    /** A D-pad button (half = half its side): white to light grey, a top highlight and bottom shade, an arrow. */
+    /** A D-pad button (half = half its side): dark green gradient, a top highlight and bottom shade, a green arrow. */
     private Bitmap padButton(float half, int dir, boolean pressedLook) {
         float pad = shadowPad();
         int side = (int) Math.ceil(2 * half + 2 * pad);
@@ -1101,21 +1113,22 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         RectF box = new RectF(c - half, c - half, c + half, c + half);
         shadow(cv, (c2, sp) -> c2.drawRoundRect(box, rad, rad, sp), pressedLook);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0, box.top, 0, box.bottom, darker(0xFFFFFFFF, pressedLook),
-                darker(0xFFD3DCE6, pressedLook), Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, box.top, 0, box.bottom, lit(0xFF2A3A2E, pressedLook),
+                lit(0xFF0E1610, pressedLook), Shader.TileMode.CLAMP));
         cv.drawRoundRect(box, rad, rad, p);
         p.setShader(null);
         cv.save();
         Path clip = new Path();
         clip.addRoundRect(box, rad, rad, Path.Direction.CW);
         cv.clipPath(clip);
-        p.setColor(0xCCFFFFFF);  // 2 dp inner highlight at the top
+        p.setColor(0x33FFFFFF);  // 2 dp inner highlight at the top (white 20 %)
         cv.drawRect(box.left, box.top, box.right, box.top + 2 * dp, p);
-        p.setColor(0x33223344);  // 3 dp darker shade at the bottom
+        p.setColor(0x66000000);  // 3 dp darker shade at the bottom
         cv.drawRect(box.left, box.bottom - 3 * dp, box.right, box.bottom, p);
         cv.restore();
         // the arrow
-        p.setColor(0xFF6B7D92);
+        p.setColor(lit(NEON, pressedLook));
+        p.setShadowLayer(2 * dp, 0, dp, 0x66000000);
         float a = half * 0.42f, tx = PAD_DX[dir], ty = PAD_DY[dir];
         Path tri = new Path();
         tri.moveTo(c + tx * a, c + ty * a);
@@ -1126,7 +1139,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         return bmp;
     }
 
-    /** The D-pad's centre tile: white, "TAUNT" in blue (not a button). */
+    /** The D-pad's centre tile: near black, "TAUNT" in green (not a button). */
     private Bitmap padTileBitmap(float half) {
         float pad = shadowPad();
         int side = (int) Math.ceil(2 * half + 2 * pad);
@@ -1136,17 +1149,17 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         RectF box = new RectF(c - half, c - half, c + half, c + half);
         shadow(cv, (c2, sp) -> c2.drawRoundRect(box, rad, rad, sp), false);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(Color.WHITE);
+        p.setColor(0xFF050806);
         cv.drawRoundRect(box, rad, rad, p);
-        Paint t = label(0xFF4A8FD9, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 2 * half * 0.17f, 0.1f);
-        t.setShadowLayer(3 * dp, 0, dp, 0x33000000);  // light: the tile is white (the 80 % one is for labels on the game)
+        Paint t = label(NEON, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 2 * half * 0.17f, 0.1f);
+        t.setShadowLayer(3 * dp, 0, dp, 0xCC000000);  // labels over the game: black 80 %
         centerText(cv, "TAUNT", c, c, t, 2 * half * 0.86f);
         return bmp;
     }
 
     private int stickSide(float r) { return (int) Math.ceil(2 * r + 2 * shadowPad()); }
 
-    /** A stick's base: outer ring (1.5 dp light blue), chrome body, inner well with a soft inner shadow, a highlight. */
+    /** A stick's base: outer ring (1.5 dp green), silver chrome body, dark inner well with a soft inner shadow, a highlight. */
     private Bitmap stickBaseBitmap(float ring, float body) {
         int side = stickSide(ring);
         Bitmap bmp = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
@@ -1159,23 +1172,36 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         p.setColor(0x59000000);
         cv.drawCircle(c, c, ring + 1.25f * dp, p);
         p.setStrokeWidth(1.5f * dp);
-        p.setColor(0xB364AAFF);
+        p.setColor(0x999DFFAE);  // rgba(157,255,174,.6)
         cv.drawCircle(c, c, ring, p);
         p.setStyle(Paint.Style.FILL);
         p.setShader(new android.graphics.SweepGradient(c, c,
-                new int[] {0xFFA9BED3, 0xFFFFFFFF, 0xFFB9CBE0, 0xFFFFFFFF, 0xFFA9BED3}, null));
+                new int[] {0xFF7D858D, 0xFFFFFFFF, 0xFFA8B0B8, 0xFFF2F5F7, 0xFF7D858D}, null));
         cv.drawCircle(c, c, body, p);
         float well = body * 0.89f;
-        p.setShader(new RadialGradient(c, c, well, new int[] {0xFFFFFFFF, 0xFFD6E3F0, 0xFFB4C4D6},
-                new float[] {0f, 0.85f, 1f}, Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(c, c, well, new int[] {0xFF1A2A1E, 0xFF0D1610, 0xFF070C08},
+                new float[] {0f, 0.8f, 1f}, Shader.TileMode.CLAMP));
         cv.drawCircle(c, c, well, p);
         p.setShader(null);
+        // soft inner shadow along the well's edge
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(4 * dp);
+        p.setColor(0x99000000);
+        p.setMaskFilter(new BlurMaskFilter(4 * dp, BlurMaskFilter.Blur.NORMAL));
+        cv.save();
+        Path wc = new Path();
+        wc.addCircle(c, c, well, Path.Direction.CW);
+        cv.clipPath(wc);
+        cv.drawCircle(c, c, well, p);
+        cv.restore();
+        p.setMaskFilter(null);
+        p.setStyle(Paint.Style.FILL);
         p.setColor(0x99FFFFFF);  // small glossy highlight, top left
         cv.drawOval(new RectF(c - body * 0.62f, c - body * 0.78f, c - body * 0.12f, c - body * 0.48f), p);
         return bmp;
     }
 
-    /** A stick's thumb: light blue radial (#D8ECFF to #8CC4FF), deeper while running, with a soft shadow. */
+    /** A stick's thumb: emerald radial (#A8FFC0 to #1FBF5A), deeper while running, with a soft shadow. */
     private Bitmap thumbBitmap(float r, boolean runningLook) {
         int side = (int) Math.ceil(2 * r + 2 * 16 * dp);
         Bitmap bmp = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
@@ -1188,8 +1214,8 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             cv.drawCircle(c, c + 2 * dp, r, p);
             p.setMaskFilter(null);
         }
-        p.setShader(new RadialGradient(c - r * 0.2f, c - r * 0.25f, r * 1.25f, 0xFFD8ECFF,
-                runningLook ? 0xFF4F9DF5 : 0xFF8CC4FF, Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(c - r * 0.2f, c - r * 0.25f, r * 1.25f, 0xFFA8FFC0,
+                runningLook ? 0xFF12873F : 0xFF1FBF5A, Shader.TileMode.CLAMP));
         cv.drawCircle(c, c, r, p);
         return bmp;
     }
