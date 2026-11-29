@@ -516,6 +516,9 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("Fix black fades (NATIVE): keeps the pictures the game copies for its fades, entrances, "
                 + "submissions and the winner screen (a bit slower)", prefs.getBoolean("black_fix", true),
                 c -> prefs.edit().putBoolean("black_fix", c).apply()));
+        settings.addView(checkbox("No MSAA (NATIVE): the game draws its 3D scene without anti-aliasing, so the NATIVE "
+                + "renderer can draw matches and entrances itself (much faster; edges a little sharper)",
+                prefs.getBoolean("no_msaa", true), c -> prefs.edit().putBoolean("no_msaa", c).apply()));
         settings.addView(checkbox("Stretch the picture to fill the screen", prefs.getBoolean("stretch", false),
                 c -> prefs.edit().putBoolean("stretch", c).apply()));
         settings.addView(checkbox("Show an FPS counter in the game", prefs.getBoolean("show_fps", false),
@@ -1491,6 +1494,7 @@ public class LauncherActivity extends Activity {
             a.add("--wwe2k15_thermal_guard=" + prefs.getBoolean("thermal_guard", true));
             a.add("--wwe2k15_pacing=" + (prefs.getBoolean("pacing_fast", false) ? 1 : 0));
             a.add("--gpu_dynamic_shadows=" + prefs.getBoolean("shadows", false));
+            a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("black_fix", true)) {
                 // the NATIVE shortcuts that keep a resolved picture only on the GPU, defer it or drop it as "dead": the
                 // game's fades, entrances, submission and winner backgrounds draw such copies back and showed black
