@@ -1,0 +1,219 @@
+diff --git a/src/kernel/xam/xam_net.cpp b/src/kernel/xam/xam_net.cpp
+index 07112c8..3318699 100644
+--- a/src/kernel/xam/xam_net.cpp
++++ b/src/kernel/xam/xam_net.cpp
+@@ -12,6 +12,7 @@
+ // Disable warnings about unused parameters for kernel functions
+ #pragma GCC diagnostic ignored "-Wunused-parameter"
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <cerrno>
+ #include <cstring>
+@@ -209,6 +210,37 @@ int NetErrno() {
+   return errno;
+ #endif
+ }
++// The Winsock error a title expects for the host's last socket error (WSAGetLastError reads it back).
++uint32_t WsaError() {
++#if REX_PLATFORM_WIN32
++  return static_cast<uint32_t>(WSAGetLastError());
++#else
++  switch (errno) {
++    case EAGAIN:
++#if EWOULDBLOCK != EAGAIN
++    case EWOULDBLOCK:
++#endif
++    case EINPROGRESS: return 10035;  // WSAEWOULDBLOCK (Winsock's answer to a non-blocking connect too)
++    case EALREADY: return 10037;
++    case ENOTSOCK: return 10038;
++    case EMSGSIZE: return 10040;
++    case EADDRINUSE: return 10048;
++    case EADDRNOTAVAIL: return 10049;
++    case ENETDOWN: return 10050;
++    case ENETUNREACH: return 10051;
++    case ECONNABORTED: return 10053;
++    case ECONNRESET: return 10054;
++    case ENOBUFS: return 10055;
++    case EISCONN: return 10056;
++    case ENOTCONN: return 10057;
++    case ETIMEDOUT: return 10060;
++    case ECONNREFUSED: return 10061;
++    case EHOSTUNREACH: return 10065;
++    case EINTR: return 10004;
++    default: return 10022;  // WSAEINVAL
++  }
++#endif
++}
+ }  // namespace
+ 
+ u32 NetDll_XNetStartup_entry(u32 caller, ppc_ptr_t<XNetStartupParams> params) {
+@@ -680,6 +712,10 @@ u32 NetDll_setsockopt_entry(u32 caller, u32 socket_handle, u32 level, u32 optnam
+   }
+ 
+   X_STATUS status = socket->SetOption(level, optname, optval_ptr, optlen);
++  if (NetLogOn())
++    REXKRNL_INFO("[net] setsockopt({:08X}, level {:X}, option {:X}, {} bytes {}) {}", socket_handle, level, optname,
++                 optlen, optval_ptr ? NetHex(static_cast<const uint8_t*>(optval_ptr), std::min<int>(optlen, 16)) : "",
++                 XSUCCEEDED(status) ? "ok" : "failed");
+   return XSUCCEEDED(status) ? 0 : -1;
+ }
+ 
+@@ -692,6 +728,8 @@ u32 NetDll_ioctlsocket_entry(u32 caller, u32 socket_handle, u32 cmd, mapped_void
+   }
+ 
+   X_STATUS status = socket->IOControl(cmd, arg_ptr);
++  if (NetLogOn())
++    REXKRNL_INFO("[net] ioctlsocket({:08X}, {:08X}) {}", socket_handle, cmd, XSUCCEEDED(status) ? "ok" : "failed");
+   if (XFAILED(status)) {
+     XThread::SetLastError(xboxkrnl::xeRtlNtStatusToDosError(status));
+     return -1;
+@@ -736,7 +774,12 @@ u32 NetDll_connect_entry(u32 caller, u32 socket_handle, ppc_ptr_t<XSOCKADDR> nam
+                  (in[0] << 8) | in[1], XFAILED(status) ? "failed" : "ok", err);
+   }
+   if (XFAILED(status)) {
++#if REX_PLATFORM_WIN32
+     XThread::SetLastError(xboxkrnl::xeRtlNtStatusToDosError(status));
++#else
++    errno = err;
++    XThread::SetLastError(WsaError());
++#endif
+     return -1;
+   }
+ 
+@@ -871,8 +914,22 @@ i32 NetDll_select_entry(i32 caller, i32 nfds, ppc_ptr_t<x_fd_set> readfds,
+                                              reinterpret_cast<int32_t*>(&timeout.tv_usec));
+     timeout_in = &timeout;
+   }
++#if !REX_PLATFORM_WIN32
++  // Winsock ignores nfds (titles pass 0); POSIX needs the highest descriptor + 1.
++  {
++    int max_fd = -1;
++    for (const host_set* hs : {&host_readfds, &host_writefds, &host_exceptfds})
++      for (uint32_t i = 0; i < hs->count; ++i)
++        max_fd = std::max(max_fd, static_cast<int>(hs->sockets[i]->native_handle()));
++    nfds = max_fd + 1;
++  }
++#endif
+   int ret = select(nfds, readfds ? &native_readfds : nullptr, writefds ? &native_writefds : nullptr,
+                    exceptfds ? &native_exceptfds : nullptr, timeout_in);
++  if (ret < 0) XThread::SetLastError(WsaError());
++  if (ret != 0 && NetLogOn())
++    REXKRNL_INFO("[net] select(read {}, write {}, except {}) = {} (errno {})", host_readfds.count, host_writefds.count,
++                 host_exceptfds.count, ret, ret < 0 ? NetErrno() : 0);
+   if (readfds) {
+     host_readfds.UpdateFrom(&native_readfds);
+     host_readfds.Store(readfds);
+@@ -900,6 +957,7 @@ u32 NetDll_recv_entry(u32 caller, u32 socket_handle, mapped_void buf_ptr, u32 bu
+ 
+   const int got = socket->Recv(buf_ptr, buf_len, flags);
+   const int err = got < 0 ? NetErrno() : 0;
++  if (got < 0) XThread::SetLastError(WsaError());
+   if ((got != 0 || err) && !(got < 0 && (err == EAGAIN || err == EWOULDBLOCK)) && NetLogOn())
+     REXKRNL_INFO("[net] recv({:08X}, {}) = {} (errno {}) {}", socket_handle, buf_len, got, err,
+                  got > 0 ? NetHex(static_cast<const uint8_t*>(buf_ptr), got) : std::string());
+@@ -958,6 +1016,7 @@ u32 NetDll_send_entry(u32 caller, u32 socket_handle, mapped_void buf_ptr, u32 bu
+ 
+   const int sent = socket->Send(buf_ptr, buf_len, flags);
+   const int err = sent < 0 ? NetErrno() : 0;
++  if (sent < 0) XThread::SetLastError(WsaError());
+   if (NetLogOn())
+     REXKRNL_INFO("[net] send({:08X}, {}) = {} (errno {}) {}", socket_handle, buf_len, sent, err,
+                  NetHex(static_cast<const uint8_t*>(buf_ptr), static_cast<int>(buf_len)));
+diff --git a/src/system/xsocket.cpp b/src/system/xsocket.cpp
+index 2d13ac8..5acf36d 100644
+--- a/src/system/xsocket.cpp
++++ b/src/system/xsocket.cpp
+@@ -29,6 +29,10 @@
+ #include <netinet/in.h>
+ #include <netinet/ip.h>
+ #include <sys/socket.h>
++#include <fcntl.h>
++#include <netinet/tcp.h>
++#include <sys/ioctl.h>
++#include <sys/time.h>
+ #endif
+ 
+ namespace rex::system {
+@@ -75,6 +79,54 @@ X_STATUS XSocket::SetOption(uint32_t level, uint32_t optname, void* optval_ptr,
+     secure_ = false;
+     return X_STATUS_SUCCESS;
+   }
++#if !REX_PLATFORM_WIN32
++  // The title uses Winsock's codes (SOL_SOCKET 0xFFFF, SO_SNDBUF 0x1001...) and big-endian values; a POSIX host
++  // has other codes and little-endian ints. Translate the usual ones; accept (and drop) the rest instead of failing,
++  // which made titles close a socket right after connecting.
++  {
++    const uint8_t* v = static_cast<const uint8_t*>(optval_ptr);
++    const uint32_t value = (v && optlen >= 4) ? (uint32_t(v[0]) << 24 | uint32_t(v[1]) << 16 | uint32_t(v[2]) << 8 | v[3])
++                                              : (v && optlen >= 1 ? v[0] : 0);
++    int host_level = -1, host_name = -1;
++    if (level == 0xFFFF) {
++      host_level = SOL_SOCKET;
++      switch (optname) {
++        case 0x0004: host_name = SO_REUSEADDR; break;
++        case 0x0008: host_name = SO_KEEPALIVE; break;
++        case 0x0010: host_name = SO_DONTROUTE; break;
++        case 0x0020: host_name = SO_BROADCAST; broadcast_socket_ = true; break;
++        case 0x0100: host_name = SO_OOBINLINE; break;
++        case 0x1001: host_name = SO_SNDBUF; break;
++        case 0x1002: host_name = SO_RCVBUF; break;
++        case 0x0080: {  // SO_LINGER: Winsock {u_short onoff, u_short linger}
++          linger l{};
++          if (v && optlen >= 4) {
++            l.l_onoff = (v[0] << 8) | v[1];
++            l.l_linger = (v[2] << 8) | v[3];
++          }
++          setsockopt(native_handle_, SOL_SOCKET, SO_LINGER, &l, sizeof(l));
++          return X_STATUS_SUCCESS;
++        }
++        case 0x1005:    // SO_SNDTIMEO / SO_RCVTIMEO: Winsock DWORD milliseconds
++        case 0x1006: {
++          timeval tv{};
++          tv.tv_sec = value / 1000;
++          tv.tv_usec = (value % 1000) * 1000;
++          setsockopt(native_handle_, SOL_SOCKET, optname == 0x1005 ? SO_SNDTIMEO : SO_RCVTIMEO, &tv, sizeof(tv));
++          return X_STATUS_SUCCESS;
++        }
++        default: break;
++      }
++    } else if (level == 6 /* IPPROTO_TCP */ && optname == 1 /* TCP_NODELAY */) {
++      host_level = IPPROTO_TCP;
++      host_name = TCP_NODELAY;
++    }
++    if (host_level < 0 || host_name < 0) return X_STATUS_SUCCESS;  // unknown here: accepted, not applied
++    const int host_value = static_cast<int>(value);
++    setsockopt(native_handle_, host_level, host_name, &host_value, sizeof(host_value));
++    return X_STATUS_SUCCESS;  // a refused size or flag is not worth a failed connection
++  }
++#endif
+ 
+   int ret = setsockopt(native_handle_, level, optname, (char*)optval_ptr, optlen);
+   if (ret < 0) {
+@@ -91,6 +143,26 @@ X_STATUS XSocket::SetOption(uint32_t level, uint32_t optname, void* optval_ptr,
+ }
+ 
+ X_STATUS XSocket::IOControl(uint32_t cmd, uint8_t* arg_ptr) {
++#if !REX_PLATFORM_WIN32
++  // Winsock FIONBIO / FIONREAD codes and a big-endian u_long argument.
++  if (cmd == 0x8004667E) {  // FIONBIO
++    const uint32_t on = arg_ptr ? (uint32_t(arg_ptr[0]) << 24 | arg_ptr[1] << 16 | arg_ptr[2] << 8 | arg_ptr[3]) : 0;
++    const int flags = fcntl(static_cast<int>(native_handle_), F_GETFL, 0);
++    if (flags < 0 ||
++        fcntl(static_cast<int>(native_handle_), F_SETFL, on ? (flags | O_NONBLOCK) : (flags & ~O_NONBLOCK)) < 0)
++      return X_STATUS_UNSUCCESSFUL;
++    return X_STATUS_SUCCESS;
++  }
++  if (cmd == 0x4004667F) {  // FIONREAD
++    int avail = 0;
++    if (ioctl(static_cast<int>(native_handle_), FIONREAD, &avail) < 0) return X_STATUS_UNSUCCESSFUL;
++    if (arg_ptr) {
++      arg_ptr[0] = uint8_t(avail >> 24); arg_ptr[1] = uint8_t(avail >> 16);
++      arg_ptr[2] = uint8_t(avail >> 8);  arg_ptr[3] = uint8_t(avail);
++    }
++    return X_STATUS_SUCCESS;
++  }
++#endif
+   int ret = rex::net::socket_ioctl(native_handle_, cmd, arg_ptr);
+   if (ret < 0) {
+     // TODO: Get last error
