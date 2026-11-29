@@ -1,0 +1,136 @@
+diff --git a/src/kernel/xam/apps/xlivebase_app.cpp b/src/kernel/xam/apps/xlivebase_app.cpp
+index 3593403..7344cdd 100644
+--- a/src/kernel/xam/apps/xlivebase_app.cpp
++++ b/src/kernel/xam/apps/xlivebase_app.cpp
+@@ -9,6 +9,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <string>
+ #include <rex/kernel/xam/apps/xlivebase_app.h>
+ #include <rex/logging.h>
+ #include <rex/thread.h>
+@@ -82,6 +83,15 @@ X_HRESULT XLiveBaseApp::DispatchMessageSync(uint32_t message, uint32_t buffer_pt
+       "Unimplemented XLIVEBASE message app={:08X}, msg={:08X}, arg1={:08X}, "
+       "arg2={:08X}",
+       app_id(), message, buffer_ptr, buffer_length);
++  if (buffer && buffer_length && buffer_length <= 64) {  // what the title passed (to work out the message)
++    std::string hex;
++    static const char* kHex = "0123456789ABCDEF";
++    for (uint32_t i = 0; i < buffer_length; ++i) {
++      hex += kHex[buffer[i] >> 4];
++      hex += kHex[buffer[i] & 15];
++    }
++    REXKRNL_ERROR("  XLIVEBASE message {:08X} buffer: {}", message, hex);
++  }
+   return X_E_FAIL;
+ }
+ 
+diff --git a/src/kernel/xam/xam_net.cpp b/src/kernel/xam/xam_net.cpp
+index 2ab1335..07112c8 100644
+--- a/src/kernel/xam/xam_net.cpp
++++ b/src/kernel/xam/xam_net.cpp
+@@ -12,7 +12,10 @@
+ // Disable warnings about unused parameters for kernel functions
+ #pragma GCC diagnostic ignored "-Wunused-parameter"
+ 
++#include <atomic>
++#include <cerrno>
+ #include <cstring>
++#include <string>
+ 
+ #if REX_PLATFORM_MAC
+ #include <sys/select.h>
+@@ -185,6 +188,29 @@ struct XNetStartupParams {
+ 
+ XNetStartupParams xnet_startup_params = {};
+ 
++// Network log ("[net]" lines, the first 400): sockets, connects, sends and receives with their first bytes.
++namespace {
++std::atomic<int> g_net_log_lines{0};
++bool NetLogOn() { return g_net_log_lines.fetch_add(1, std::memory_order_relaxed) < 400; }
++std::string NetHex(const uint8_t* p, int n) {
++  static const char* kHex = "0123456789ABCDEF";
++  std::string out;
++  for (int i = 0; i < n && i < 48; ++i) {
++    out += kHex[p[i] >> 4];
++    out += kHex[p[i] & 15];
++  }
++  if (n > 48) out += "...";
++  return out;
++}
++int NetErrno() {
++#if REX_PLATFORM_WIN32
++  return WSAGetLastError();
++#else
++  return errno;
++#endif
++}
++}  // namespace
++
+ u32 NetDll_XNetStartup_entry(u32 caller, ppc_ptr_t<XNetStartupParams> params) {
+   if (params) {
+     assert_true(params->cfgSizeOfStruct == sizeof(XNetStartupParams));
+@@ -600,9 +626,11 @@ u32 NetDll_socket_entry(u32 caller, u32 af, u32 type, u32 protocol) {
+ 
+     uint32_t error = xboxkrnl::xeRtlNtStatusToDosError(result);
+     XThread::SetLastError(error);
++    if (NetLogOn()) REXKRNL_INFO("[net] socket(af {}, type {}, protocol {}) failed (errno {})", af, type, protocol, NetErrno());
+     return -1;
+   }
+ 
++  if (NetLogOn()) REXKRNL_INFO("[net] socket(af {}, type {}, protocol {}) = {:08X}", af, type, protocol, socket->handle());
+   return socket->handle();
+ }
+ 
+@@ -614,6 +642,7 @@ u32 NetDll_closesocket_entry(u32 caller, u32 socket_handle) {
+     return -1;
+   }
+ 
++  if (NetLogOn()) REXKRNL_INFO("[net] closesocket({:08X})", socket_handle);
+   // TODO: Absolutely delete this object. It is no longer valid after calling
+   // closesocket.
+   socket->Close();
+@@ -700,6 +729,12 @@ u32 NetDll_connect_entry(u32 caller, u32 socket_handle, ppc_ptr_t<XSOCKADDR> nam
+ 
+   N_XSOCKADDR native_name(name);
+   X_STATUS status = socket->Connect(&native_name, namelen);
++  const int err = XFAILED(status) ? NetErrno() : 0;
++  if (NetLogOn()) {
++    const auto* in = reinterpret_cast<const uint8_t*>(native_name.sa_data);
++    REXKRNL_INFO("[net] connect({:08X}, {}.{}.{}.{}:{}) {} (errno {})", socket_handle, in[2], in[3], in[4], in[5],
++                 (in[0] << 8) | in[1], XFAILED(status) ? "failed" : "ok", err);
++  }
+   if (XFAILED(status)) {
+     XThread::SetLastError(xboxkrnl::xeRtlNtStatusToDosError(status));
+     return -1;
+@@ -863,7 +898,14 @@ u32 NetDll_recv_entry(u32 caller, u32 socket_handle, mapped_void buf_ptr, u32 bu
+     return -1;
+   }
+ 
+-  return socket->Recv(buf_ptr, buf_len, flags);
++  const int got = socket->Recv(buf_ptr, buf_len, flags);
++  const int err = got < 0 ? NetErrno() : 0;
++  if ((got != 0 || err) && !(got < 0 && (err == EAGAIN || err == EWOULDBLOCK)) && NetLogOn())
++    REXKRNL_INFO("[net] recv({:08X}, {}) = {} (errno {}) {}", socket_handle, buf_len, got, err,
++                 got > 0 ? NetHex(static_cast<const uint8_t*>(buf_ptr), got) : std::string());
++  else if (got == 0 && NetLogOn())
++    REXKRNL_INFO("[net] recv({:08X}) = 0: the server closed the connection", socket_handle);
++  return got;
+ }
+ 
+ u32 NetDll_recvfrom_entry(u32 caller, u32 socket_handle, mapped_void buf_ptr, u32 buf_len,
+@@ -914,7 +956,12 @@ u32 NetDll_send_entry(u32 caller, u32 socket_handle, mapped_void buf_ptr, u32 bu
+     return -1;
+   }
+ 
+-  return socket->Send(buf_ptr, buf_len, flags);
++  const int sent = socket->Send(buf_ptr, buf_len, flags);
++  const int err = sent < 0 ? NetErrno() : 0;
++  if (NetLogOn())
++    REXKRNL_INFO("[net] send({:08X}, {}) = {} (errno {}) {}", socket_handle, buf_len, sent, err,
++                 NetHex(static_cast<const uint8_t*>(buf_ptr), static_cast<int>(buf_len)));
++  return sent;
+ }
+ 
+ u32 NetDll_sendto_entry(u32 caller, u32 socket_handle, mapped_void buf_ptr, u32 buf_len, u32 flags,
