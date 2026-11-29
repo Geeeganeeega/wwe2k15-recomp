@@ -9,6 +9,9 @@
 #include "generated/default/wwe2k15_init.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cmath>
+#include <chrono>
 #include <atomic>
 #include <cstring>
 #include <string>
@@ -352,9 +355,101 @@ void Wwe2k15OnGuestPresent(uint8_t* base) {
 #endif
 }
 
+// Game speed fix (from the WWE 2K16 Android port's frame_rate.cpp, "the same approach as the WWE 2K17 port by Xav",
+// used with permission): the engine advances everything by the fixed step in its timing block (0x838DC7A8) once per
+// frame (1/60 s), so below 60 FPS the game runs in slow motion and Automatic had to drop to its 30 FPS mode. With
+// --wwe2k15_speed_fix the real frame time is measured once per guest present, clamped to 1/60..1/12 s, smoothed
+// (ema += 0.3 * (dt - ema)) and written to the block's float fields: +28 step (s), +32 fps, +36 frame length (ms),
+// +60 step*60, +64 1/(step*60). The integer fields (+8 rate, +40 ms) stay the game's. The first 30 frames are skipped,
+// frames over 0.25 s (loading) are left out, and the fix switches itself off (logged) if the block does not hold the
+// values expected for its rate.
+REXCVAR_DEFINE_BOOL(wwe2k15_speed_fix, false, "WWE2K15",
+                    "The game's time step follows the real frame time, so the game keeps its normal speed at any "
+                    "frame rate (40-60 FPS instead of slow motion or a drop to 30)");
+
+namespace wwe2k15::speed {
+
+inline float LoadF(uint8_t* base, uint32_t a) {
+  uint32_t w = REX_LOAD_U32(a);
+  float f;
+  std::memcpy(&f, &w, 4);
+  return f;
+}
+inline void StoreF(uint8_t* base, uint32_t a, float f) {
+  uint32_t w;
+  std::memcpy(&w, &f, 4);
+  REX_STORE_U32(a, w);
+}
+inline bool Near(float v, float e) { return std::fabs(v - e) <= std::fabs(e) * 0.02f; }
+
+bool BlockLooksRight(uint8_t* base) {
+  const uint32_t rate = REX_LOAD_U32(step30::kBlock + 8);
+  if (rate != 60 && rate != 30 && rate != 50 && rate != 25) return false;
+  const float step = 1.0f / float(rate);
+  return Near(LoadF(base, step30::kBlock + 28), step) && Near(LoadF(base, step30::kBlock + 32), float(rate)) &&
+         Near(LoadF(base, step30::kBlock + 36), step * 1000.0f) &&
+         Near(LoadF(base, step30::kBlock + 60), step * 60.0f) &&
+         Near(LoadF(base, step30::kBlock + 64), 1.0f / (step * 60.0f));
+}
+
+void LogBlock(uint8_t* base, const char* what) {
+  std::string words;
+  for (uint32_t off = 0; off <= 64; off += 4) {
+    char buf[40];
+    std::snprintf(buf, sizeof(buf), " +%u=%08X(%g)", off, REX_LOAD_U32(step30::kBlock + off),
+                  double(LoadF(base, step30::kBlock + off)));
+    words += buf;
+  }
+  REXLOG_INFO("[wwe2k15][speed] {} timing block 0x{:08X}:{}", what, step30::kBlock, words);
+}
+
+void OnFrame(uint8_t* base) {
+  enum class State { kWaiting, kActive, kOff };
+  static State state = State::kWaiting;
+  static uint64_t frames = 0, last_ns = 0;
+  static double ema = 1.0 / 60.0, log_sum = 0.0;
+  static uint32_t log_count = 0;
+  if (state == State::kOff || !REXCVAR_GET(wwe2k15_speed_fix)) return;
+  const uint64_t now_ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                       std::chrono::steady_clock::now().time_since_epoch()).count());
+  const uint64_t prev_ns = last_ns;
+  last_ns = now_ns;
+  if (++frames < 30 || !prev_ns) return;
+  if (state == State::kWaiting) {
+    if (!BlockLooksRight(base)) {
+      if (frames < 600) return;
+      LogBlock(base, "not the expected values in the");
+      REXLOG_WARN("[wwe2k15][speed] game speed fix OFF: the timing block does not match");
+      state = State::kOff;
+      return;
+    }
+    LogBlock(base, "game speed fix ON,");
+    state = State::kActive;
+  }
+  const double dt = double(now_ns - prev_ns) * 1e-9;
+  if (dt > 0.25) return;
+  ema += 0.3 * (std::clamp(dt, 1.0 / 60.0, 1.0 / 12.0) - ema);
+  const float step = float(ema);
+  StoreF(base, step30::kBlock + 28, step);
+  StoreF(base, step30::kBlock + 32, 1.0f / step);
+  StoreF(base, step30::kBlock + 36, step * 1000.0f);
+  StoreF(base, step30::kBlock + 60, step * 60.0f);
+  StoreF(base, step30::kBlock + 64, 1.0f / (step * 60.0f));
+  log_sum += dt;
+  if (++log_count >= 900) {
+    REXLOG_INFO("[wwe2k15][speed] step {:.2f} ms ({:.1f} fps), real frame avg {:.2f} ms over {} frames, game rate {}",
+                ema * 1000.0, 1.0 / ema, log_sum * 1000.0 / log_count, log_count, REX_LOAD_U32(step30::kBlock + 8));
+    log_sum = 0.0;
+    log_count = 0;
+  }
+}
+
+}  // namespace wwe2k15::speed
+
 #if !defined(SVR_NATIVE_RENDERER)
 extern "C" REX_FUNC(sub_82BADF20) {
   Wwe2k15OnGuestPresent(base);
+  wwe2k15::speed::OnFrame(base);
   __imp__sub_82BADF20(ctx, base);
 }
 #endif  // !SVR_NATIVE_RENDERER

@@ -67,7 +67,8 @@ public class LauncherActivity extends Activity {
             "Automatic (recommended): 60 FPS, real-speed 30 FPS if the phone can't keep up",
             "60 FPS everywhere (can slow down on weaker phones)",
             "30 FPS at real speed (weaker phones, cooler, longer battery)",
-            "Original: 60 FPS matches, 30 FPS entrances"};
+            "Original: 60 FPS matches, 30 FPS entrances",
+            "Smooth (new): up to 60 FPS, the game keeps its normal speed at 40-55 FPS (no drop to 30)"};
     // port/src/android_gpu_profile.h: the WWE 2K14 port's NATIVE renderer, or the SDK's standard Xenos emulation.
     private static final String[] RENDERER_LABELS = {"NATIVE (faster)", "Standard (safest, if NATIVE draws something wrong)"};
 
@@ -1487,9 +1488,10 @@ public class LauncherActivity extends Activity {
             int scale = h > 720 ? 2 : 1;
             a.add("--resolution_scale=" + scale);
             a.add("--gpu_native_truth_draw_height=" + (h >= 720 * scale ? 0 : h));
-            int fps = Math.max(0, Math.min(3, prefs.getInt("frame_rate2", 0)));
-            a.add("--wwe2k15_60fps=" + (fps == 0 || fps == 1));          // entrances at 60
+            int fps = Math.max(0, Math.min(4, prefs.getInt("frame_rate2", 0)));
+            a.add("--wwe2k15_60fps=" + (fps == 0 || fps == 1 || fps == 4));  // entrances at 60
             a.add("--wwe2k15_step30=" + (fps == 0 ? 2 : fps == 2 ? 1 : 0));  // real-speed 30: auto / always / off
+            a.add("--wwe2k15_speed_fix=" + (fps == 4));  // Smooth: the game step follows the real frame time
             a.add("--wwe2k15_fps_limit=0");
             a.add("--wwe2k15_renderer=" + (prefs.getInt("renderer", 0) == 0 ? 1 : 0));
             if (prefs.getBoolean("upscaler", false)) a.add("--present_effect=sgsr");
