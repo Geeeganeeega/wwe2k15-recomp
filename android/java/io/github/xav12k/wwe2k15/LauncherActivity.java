@@ -36,6 +36,13 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLSurface;
+import android.opengl.GLES20;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -1498,6 +1505,16 @@ public class LauncherActivity extends Activity {
             a.add("--wwe2k15_thermal_guard=" + prefs.getBoolean("thermal_guard", true));
             a.add("--wwe2k15_pacing=" + (prefs.getBoolean("pacing_fast", false) ? 1 : 0));
             a.add("--gpu_dynamic_shadows=" + prefs.getBoolean("shadows", false));
+            if (prefs.getInt("renderer", 0) == 0 && isMaliGpu()) {
+                // TRUE NATIVE (port/src/tn_hooks.cpp), on by itself on Mali GPUs: NATIVE's truth frames need blending on
+                // RGBA32F targets, which Mali-G57 class GPUs lack (log: "post stays emulated"), so every frame went to the
+                // slow path; TRUE NATIVE draws without an EDRAM buffer. Same extra settings as the WWE 2K17 port: the
+                // 2K14 skinning shortcuts off (they match 2K14's shaders).
+                a.add("--wwe2k14_d3d_owned=true");
+                for (String f : new String[] {"gpu_native_swap_skip_translation", "gpu_native_swap_skip_translation_pixel",
+                        "gpu_native_skin_once", "gpu_native_skin_with_input", "gpu_native_skin_bind_lean",
+                        "gpu_native_own_crowd_all", "gpu_native_crowd_input"}) a.add("--" + f + "=false");
+            }
             a.add("--gpu_depth_of_field=" + prefs.getBoolean("dof", false));  // (the 2K16 port's DoF option)
             a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("black_fix", true)) {
@@ -2106,4 +2123,47 @@ public class LauncherActivity extends Activity {
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
-    }}
+    }
+    /**
+     * The GPU's name (GL_RENDERER, e.g. "Mali-G57 MC2" or "Adreno (TM) 725"), read once through a tiny offscreen
+     * OpenGL ES context and kept in the preferences. Used to turn TRUE NATIVE on by itself on Mali GPUs.
+     */
+    private String gpuName() {
+        String cached = prefs.getString("gpu_name", null);
+        if (cached != null) return cached;
+        String name = "";
+        EGLDisplay dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        try {
+            int[] ver = new int[2];
+            if (dpy != EGL14.EGL_NO_DISPLAY && EGL14.eglInitialize(dpy, ver, 0, ver, 1)) {
+                EGLConfig[] cfg = new EGLConfig[1];
+                int[] n = new int[1];
+                int[] attrs = {EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE,
+                        EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE};
+                if (EGL14.eglChooseConfig(dpy, attrs, 0, cfg, 0, 1, n, 0) && n[0] > 0) {
+                    EGLContext ctx = EGL14.eglCreateContext(dpy, cfg[0], EGL14.EGL_NO_CONTEXT,
+                            new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+                    EGLSurface surf = EGL14.eglCreatePbufferSurface(dpy, cfg[0],
+                            new int[] {EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
+                    if (ctx != EGL14.EGL_NO_CONTEXT && surf != EGL14.EGL_NO_SURFACE
+                            && EGL14.eglMakeCurrent(dpy, surf, surf, ctx)) {
+                        String r = GLES20.glGetString(GLES20.GL_RENDERER);
+                        if (r != null) name = r;
+                        EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+                    }
+                    if (surf != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(dpy, surf);
+                    if (ctx != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(dpy, ctx);
+                }
+                EGL14.eglTerminate(dpy);
+            }
+        } catch (Throwable ignored) {
+            // no name: TRUE NATIVE stays off
+        }
+        prefs.edit().putString("gpu_name", name).apply();
+        return name;
+    }
+
+    private boolean isMaliGpu() {
+        return gpuName().toLowerCase(Locale.ROOT).contains("mali");
+    }
+}
