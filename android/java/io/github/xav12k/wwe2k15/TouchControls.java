@@ -28,9 +28,9 @@ import android.view.WindowManager;
  * On-screen touch controls laid out for WWE 2K15 (not a generic Xbox pad): every button is named after what it does in
  * a match. They drive a virtual gamepad in libmain (touch_pad.cpp) that joins player 1 next to any real controller.
  *
- * Layout (a gamepad): LT / LB and RT / RB at the top corners (LT = run: tap on / off, as RUN was), BACK, MENU (the
+ * Layout (a gamepad): LT / LB and RT / RB at the top corners (LT = run while held, like a real pad), BACK, MENU (the
  * pause menu) and START at the top centre with the LS / RS stick clicks, the left stick (appears where the left thumb
- * lands; push it to the ring to run), the D-pad around its TAUNT tile, the right stick (move the opponent; tap = store
+ * lands; it only walks), the D-pad around its TAUNT tile, the right stick (move the opponent; tap = store
  * a finisher) and Y X A B. The game's own menus work with the stick, A and B.
  *
  * Look ("Emerald Chrome", made by Shadow Xavier): silver chrome rims, dark green-black bodies, neon green labels and an
@@ -452,12 +452,6 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             updatePad(x, y);
             return;
         }
-        if (b != null && b.id == TRIGGER + AX_LT) {  // RUN: a toggle
-            runToggled = !runToggled;
-            updateLt();
-            if (vibrate) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
-            return;
-        }
         if (b != null) {
             if (b.pointer < 0) press(b, true);
             b.pointer = pid;
@@ -606,7 +600,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         if (len < 0.12f) { dx = 0; dy = 0; }  // dead zone
         nativeAxis(AX_LX, dx);
         nativeAxis(AX_LY, dy);
-        setRunning(len > 1.25f);  // dragged past the ring: run
+        // (no auto-run: the stick only walks; run is LT, held like on a real pad)
     }
 
     private void setRunning(boolean run) {
