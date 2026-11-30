@@ -115,6 +115,14 @@ inline void Apply() {
       KV{"readback_resolve_batch", "true"}, KV{"readback_resolve_batch_min_bytes", "16385"},
       // Less log writing: the native renderer reports every 60 frames otherwise.
       KV{"gpu_native_report_frames", "1800"},
+      // Smoothness settings for BOTH renderers (were NATIVE only): the player found STANDARD smooth with exactly these on
+      // the command line (2026-11-30). Uploads at the start of the submission, textures loaded at once (depth directly), a
+      // final paint that keeps its pipeline, the GPU-wait sleeping 50 us instead of spinning (heat), steady crowd members.
+      KV{"gpu_wait_reg_mem_spin", "false"}, KV{"gpu_wait_reg_mem_sleep_us", "50"},
+      KV{"vulkan_upload_hoist", "2"},
+      KV{"vulkan_texture_load_eager", "true"}, KV{"vulkan_texture_load_direct_depth", "true"},
+      KV{"present_keep_paint_pipeline", "true"},
+      KV{"gpu_scene_crowd_density_track", "true"},
   };
   if (renderer == 1) {
     const auto& n = NativeFlags();
