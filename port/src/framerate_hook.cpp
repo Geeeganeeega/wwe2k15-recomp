@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cmath>
 #include <chrono>
+#include <thread>
 #include <atomic>
 #include <cstring>
 #include <string>
@@ -470,7 +471,10 @@ void Fps120OnFrame(uint8_t* base) {
   const bool want = in_match && (g_fps120_active.load(std::memory_order_relaxed) ? steady > 0 : steady >= 300);
   if (want != g_fps120_active.load(std::memory_order_relaxed)) {
     g_fps120_active.store(want, std::memory_order_relaxed);
-    rex::cvar::SetFlagByName("gpu_vblank_rate_override_hz", want ? "120" : "0");
+    // 240 Hz, not 120 (phone log 2026-11-30, Poco F5): with a 120 Hz vblank a 12-14 ms frame waits for the second
+    // vblank and the game stayed at exactly 60. At 240 Hz a frame waits at most 4 ms (about 70-80 FPS there); the
+    // 120 cap below keeps a faster phone at 120 (Smooth's step follows the real frame time between 60 and 120).
+    rex::cvar::SetFlagByName("gpu_vblank_rate_override_hz", want ? "240" : "0");
 #if defined(__ANDROID__)
     rex::cvar::SetFlagByName("present_target_fps", want ? "120" : "60");
 #endif
@@ -478,8 +482,20 @@ void Fps120OnFrame(uint8_t* base) {
     REXLOG_INFO("[wwe2k15][fps120] {} (sequence {}, frame time {:.1f} ms)", want ? "120 FPS on: in a match" :
                 "back to 60 FPS", seq, dt * 1000.0);
   }
-  if (g_fps120_active.load(std::memory_order_relaxed) && !REXCVAR_GET(wwe2k15_speed_fix))
-    WriteStep(base, 1.0f / 120.0f);
+  if (g_fps120_active.load(std::memory_order_relaxed)) {
+    // The 120 cap: never two presents closer than 1/120 s (the vblank runs at 240 Hz).
+    static uint64_t release_ns = 0;
+    const uint64_t period_ns = 8333333;
+    const uint64_t t = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                    std::chrono::steady_clock::now().time_since_epoch()).count());
+    if (release_ns && t < release_ns + period_ns) {
+      std::this_thread::sleep_for(std::chrono::nanoseconds(release_ns + period_ns - t));
+      release_ns += period_ns;
+    } else {
+      release_ns = t;
+    }
+    if (!REXCVAR_GET(wwe2k15_speed_fix)) WriteStep(base, 1.0f / 120.0f);
+  }
 }
 
 void OnFrame(uint8_t* base) {
