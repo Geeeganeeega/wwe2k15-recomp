@@ -123,6 +123,19 @@ inline void Apply() {
       KV{"vulkan_texture_load_eager", "true"}, KV{"vulkan_texture_load_direct_depth", "true"},
       KV{"present_keep_paint_pipeline", "true"},
       KV{"gpu_scene_crowd_density_track", "true"},
+      // More of the NATIVE list that is not about the native renderer itself, for STANDARD too (2026-11-30, smoother and
+      // cooler): the timer thread sleeps (SDK 217, heat); presents paced to the display (even frames on 120 Hz screens;
+      // framerate_hook.cpp feeds present_target_fps for both renderers); held frames limited (SDK 216, no black fades);
+      // pipelines kept on disk (a scene hitches once, not every run); the CPU fast path's safe part (command packets in
+      // bulk, unchanged textures / samplers / viewports / bindings not redone, empty draws skipped, descriptor writes
+      // batched); submissions on their own thread.
+      KV{"timer_queue_sleep", "true"}, KV{"present_display_timing", "true"},
+      KV{"vulkan_async_skip_incomplete_frames_max", "8"}, KV{"vulkan_disk_pipeline_cache", "true"},
+      KV{"gpu_type0_bulk_writes", "true"}, KV{"gpu_type0_block_split", "true"}, KV{"gpu_skip_noop_draws", "true"},
+      KV{"gpu_request_textures_skip_unchanged", "true"}, KV{"vulkan_reuse_texture_bindings", "true"},
+      KV{"vulkan_sampler_param_cache", "true"}, KV{"vulkan_viewport_info_cache", "true"},
+      KV{"vulkan_deferred_descriptor_writes", "true"},
+      KV{"vulkan_async_submit", "true"}, KV{"vulkan_submit_on_wait", "true"},
   };
   if (renderer == 1) {
     const auto& n = NativeFlags();
