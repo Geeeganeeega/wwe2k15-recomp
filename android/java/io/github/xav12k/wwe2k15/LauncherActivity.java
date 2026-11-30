@@ -530,7 +530,7 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("No MSAA (NATIVE): the game draws its 3D scene without anti-aliasing, so the NATIVE "
                 + "renderer can draw matches and entrances itself (much faster; edges a little sharper)",
                 prefs.getBoolean("no_msaa", true), c -> prefs.edit().putBoolean("no_msaa", c).apply()));
-        settings.addView(checkbox("TRUE NATIVE (test): Jarrod's 2K14 renderer, the game's drawing goes straight to it (less "
+        settings.addView(checkbox("TRUE NATIVE (test): the game's drawing goes straight to the NATIVE renderer (less "
                 + "processor work, less heat). Needs the NATIVE renderer. Turn it off if the game crashes or draws wrong",
                 prefs.getBoolean("true_native", false), c -> prefs.edit().putBoolean("true_native", c).apply()));
         // As in the WWE 2K17 port ("Wait for shaders (no black models)", off by default there too).
