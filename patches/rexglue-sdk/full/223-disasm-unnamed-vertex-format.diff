@@ -1,0 +1,23 @@
+diff --git a/src/graphics/pipeline/shader/translator_disasm.cpp b/src/graphics/pipeline/shader/translator_disasm.cpp
+index c403010..669073b 100644
+--- a/src/graphics/pipeline/shader/translator_disasm.cpp
++++ b/src/graphics/pipeline/shader/translator_disasm.cpp
+@@ -341,8 +341,16 @@ void ParsedVertexFetchInstruction::Disassemble(string::StringBuffer* out) const
+     out->AppendFormat(", Offset={}", attributes.offset);
+   }
+   if (attributes.data_format != xenos::VertexFormat::kUndefined) {
+-    out->AppendFormat(", DataFormat={}",
+-                      kVertexFetchDataFormats[static_cast<int>(attributes.data_format)].name);
++    // A format the table has no name for (TRUE NATIVE's ClearStock draw on WWE 2K15) gave fmt a null const char*,
++    // which throws: the game closed 4-5 s after start (a crash in ParsedVertexFetchInstruction::Disassemble). Its number.
++    const int data_format = static_cast<int>(attributes.data_format);
++    const char* data_format_name =
++        data_format >= 0 && data_format < 0xff ? kVertexFetchDataFormats[data_format].name : nullptr;
++    if (data_format_name) {
++      out->AppendFormat(", DataFormat={}", data_format_name);
++    } else {
++      out->AppendFormat(", DataFormat={}", data_format);
++    }
+   }
+   if (!is_mini_fetch && attributes.stride) {
+     out->AppendFormat(", Stride={}", attributes.stride);

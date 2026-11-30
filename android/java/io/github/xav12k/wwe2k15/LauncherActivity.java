@@ -530,6 +530,9 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("No MSAA (NATIVE): the game draws its 3D scene without anti-aliasing, so the NATIVE "
                 + "renderer can draw matches and entrances itself (much faster; edges a little sharper)",
                 prefs.getBoolean("no_msaa", true), c -> prefs.edit().putBoolean("no_msaa", c).apply()));
+        settings.addView(checkbox("TRUE NATIVE (test): Jarrod's 2K14 renderer, the game's drawing goes straight to it (less "
+                + "processor work, less heat). Needs the NATIVE renderer. Turn it off if the game crashes or draws wrong",
+                prefs.getBoolean("true_native", false), c -> prefs.edit().putBoolean("true_native", c).apply()));
         // As in the WWE 2K17 port ("Wait for shaders (no black models)", off by default there too).
         settings.addView(checkbox("Wait for shaders (no black models): the game waits until each shader is ready, so wrestlers "
                 + "and created attires are never black (short freezes the first time). Off = faster, models can be black at first",
@@ -1523,8 +1526,15 @@ public class LauncherActivity extends Activity {
             a.add("--wwe2k15_thermal_guard=" + prefs.getBoolean("thermal_guard", true));
             a.add("--wwe2k15_pacing=" + (prefs.getBoolean("pacing_fast", false) ? 1 : 0));
             a.add("--gpu_dynamic_shadows=" + prefs.getBoolean("shadows", false));
-            // TRUE NATIVE is no longer turned on by itself on Mali GPUs: it gave a black screen on a Dimensity 8300
-            // (Mali-G615). Mali phones now run plain NATIVE (or Standard) like every other phone.
+            // TRUE NATIVE (port/src/tn_hooks.cpp): a test switch, off by default, NATIVE renderer only. It closed the game
+            // 4-5 s after start (Poco F5 and a Dimensity 8300): a vertex format with no name in the shader text (SDK patch
+            // 223 fixes it). Same extra settings as the WWE 2K17 port: the 2K14 skinning shortcuts off (2K14's shaders).
+            if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("true_native", false)) {
+                a.add("--wwe2k14_d3d_owned=true");
+                for (String f : new String[] {"gpu_native_swap_skip_translation", "gpu_native_swap_skip_translation_pixel",
+                        "gpu_native_skin_once", "gpu_native_skin_with_input", "gpu_native_skin_bind_lean",
+                        "gpu_native_own_crowd_all", "gpu_native_crowd_input"}) a.add("--" + f + "=false");
+            }
             a.add("--gpu_depth_of_field=" + prefs.getBoolean("dof", false));  // (the 2K16 port's DoF option)
             if (prefs.getBoolean("wait_shaders", false)) a.add("--async_shader_compilation=false");  // (as the 2K17 port)
             a.add("--xam_fake_live=" + prefs.getBoolean("online", false));  // SDK patch 219 (online revival)
