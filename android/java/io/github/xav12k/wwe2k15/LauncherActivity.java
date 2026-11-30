@@ -528,6 +528,10 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("No MSAA (NATIVE): the game draws its 3D scene without anti-aliasing, so the NATIVE "
                 + "renderer can draw matches and entrances itself (much faster; edges a little sharper)",
                 prefs.getBoolean("no_msaa", true), c -> prefs.edit().putBoolean("no_msaa", c).apply()));
+        // As in the WWE 2K17 port ("Wait for shaders (no black models)", off by default there too).
+        settings.addView(checkbox("Wait for shaders (no black models): the game waits until each shader is ready, so wrestlers "
+                + "and created attires are never black (short freezes the first time). Off = faster, models can be black at first",
+                prefs.getBoolean("wait_shaders", false), c -> prefs.edit().putBoolean("wait_shaders", c).apply()));
         settings.addView(checkbox("Online (test): the game sees your profile as signed in to Xbox Live and goes to "
                 + "the fan revival server. Turn it off if menus freeze or the game crashes", prefs.getBoolean("online", false),
                 c -> prefs.edit().putBoolean("online", c).apply()));
@@ -1518,6 +1522,7 @@ public class LauncherActivity extends Activity {
             // TRUE NATIVE is no longer turned on by itself on Mali GPUs: it gave a black screen on a Dimensity 8300
             // (Mali-G615). Mali phones now run plain NATIVE (or Standard) like every other phone.
             a.add("--gpu_depth_of_field=" + prefs.getBoolean("dof", false));  // (the 2K16 port's DoF option)
+            if (prefs.getBoolean("wait_shaders", false)) a.add("--async_shader_compilation=false");  // (as the 2K17 port)
             a.add("--xam_fake_live=" + prefs.getBoolean("online", false));  // SDK patch 219 (online revival)
             a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("black_fix", true)) {

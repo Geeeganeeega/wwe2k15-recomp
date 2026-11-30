@@ -141,6 +141,11 @@ inline void Apply() {
       // Android port's phone default (mobile_settings.h, Session 93: Jarrod saw performance increases on his phone).
       // EAC for DXN / DXT5A stays off there too (lossy: normal maps can show it).
       KV{"vulkan_texture_transcode", "true"},
+      // Created attires / Superstar Threads: the game builds an attire on the GPU (a 2048-wide copy, then 1024-wide ones)
+      // and finishes it on the CPU; not read back, the body is black (the WWE 2K14 port's "purple Savage", its Session 95).
+      // resolve_coherency.cpp opens an exact read-back while the game untiles; this latch also reads back a 2048-wide
+      // one-off copy at once and the 1024-wide ones for 60 frames after it, for a build the untile hook would miss.
+      KV{"readback_resolve_attire_latch", "60"},
   };
   if (renderer == 1) {
     const auto& n = NativeFlags();
