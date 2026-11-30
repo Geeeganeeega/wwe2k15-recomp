@@ -21,6 +21,9 @@
 .hint{position:absolute;left:49px;top:490px;font:700 18px Roboto;letter-spacing:1px;display:flex;gap:28px;align-items:center}
 .hint b{display:inline-flex;width:16px;height:16px;border:1.6px solid #fff;border-radius:50%;font:700 10px Roboto;align-items:center;justify-content:center;margin-right:8px;vertical-align:2px}
 .ver{position:absolute;right:52px;top:483px;text-align:right;font:700 15px Roboto;line-height:1.15}
+.site{position:absolute;left:443px;width:460px;top:484px;box-sizing:border-box;text-align:center;background:rgba(0,0,0,.45);border:1.5px solid rgba(255,255,255,.55);border-radius:9px;padding:6px 16px;color:#fff;font:700 12px Roboto;letter-spacing:1px;line-height:1.35;cursor:pointer}
+.site u{text-decoration:none;color:#ff4d5e;font-size:13px;letter-spacing:.5px}
+.site:active{background:rgba(229,9,20,.35)}
 .tile{overflow:hidden;background:#1a0003 !important}
 .tile .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile .ph+i{position:absolute;inset:0;background:linear-gradient(90deg,rgba(25,0,4,.55) 0%,rgba(25,0,4,.1) 55%,rgba(25,0,4,0) 100%),linear-gradient(0deg,rgba(25,0,4,.45) 0%,rgba(25,0,4,0) 50%),repeating-linear-gradient(120deg,transparent 0 34px,rgba(255,255,255,.06) 34px 35px)}
@@ -35,7 +38,7 @@
 /* motion */
 .bg{animation:kb 16s ease-in-out infinite alternate}
 @keyframes kb{from{transform:scale(1.03)}to{transform:scale(1.12) translate(-1.5%,-1%)}}
-.title,.sub,.ready,.pill,.home,.logo,.made,.hint,.ver{animation:fadeUp .6s cubic-bezier(.2,.8,.2,1) both}
+.title,.sub,.ready,.pill,.home,.logo,.made,.hint,.ver,.site{animation:fadeUp .6s cubic-bezier(.2,.8,.2,1) both}
 .logo,.made{animation-name:fadeIn;animation-delay:.25s}
 .tile{cursor:pointer;opacity:0;animation:tileIn .5s cubic-bezier(.2,.8,.2,1) both;transition:transform .22s cubic-bezier(.2,.9,.3,1.3),border-color .2s,box-shadow .2s}
 .tile .ph{transition:transform .5s ease}
@@ -65,8 +68,10 @@
 <button class="tile" data-id="updates" aria-label="updates" style="left:763px;top:364px;animation-delay:0.50s;padding:0;color:inherit;font:inherit"><img class="ph" src="images/tile_updates.jpg" alt=""><i></i><svg width="30" height="56" viewBox="0 0 30 56"><path d="M12 0h6v40h10L15 56 2 40h10z" fill="#FFFFFF"/></svg><div class="lab"><span>UPDATES</span></div></button>
 
 <div class="hint"><span><b>A</b><span class="cond">SELECT</span></span><span><b>B</b><span class="cond">QUIT</span></span><span><span class="cond">← → MOVE</span></span></div>
+<button class="site" id="site" aria-label="website"><span class="cond">CHECK OUT LATEST UPDATES AND NEW GAMES</span><br><u>volvisionmods.com/collection/wwe &#8250;</u></button>
 <div class="ver"><span class="cond" style="transform-origin:right center">v0.1.0-8</span><br><span class="cond" style="transform-origin:right center">ANDROID PORT</span></div>
 </div><script>
+document.getElementById('site').addEventListener('click',function(e){e.stopPropagation();if(window.Android&&Android.openWebsite) Android.openWebsite();});
 /* ===== WWE 2K15 launcher logic (made by Shadow Xavier) ===== */
 const tiles=[...document.querySelectorAll('.tile')]; let sel=0;
 function select(i){ sel=(i+tiles.length)%tiles.length; tiles.forEach((t,k)=>t.classList.toggle('on',k===sel)); }

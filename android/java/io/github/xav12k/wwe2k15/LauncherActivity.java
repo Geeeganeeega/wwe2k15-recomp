@@ -650,6 +650,8 @@ public class LauncherActivity extends Activity {
         LinearLayout upd = section(page, "Updates");
         upd.addView(checkbox("Check for updates when the launcher opens", prefs.getBoolean("check_updates", true),
                 c -> prefs.edit().putBoolean("check_updates", c).apply()));
+        upd.addView(button("Check out latest updates and new games: volvisionmods.com",
+                v -> openWebsite(this)), wrap(dp(4)));
         upd.addView(button("Check for updates now",
                 v -> VolvisionUpdateChannel.checkForUpdates(this, Updater.currentVersion(this), false)), wrap(dp(4)));
 
@@ -2163,6 +2165,17 @@ public class LauncherActivity extends Activity {
         }
         prefs.edit().putString("gpu_name", name).apply();
         return name;
+    }
+
+    static final String WEBSITE = "https://volvisionmods.com/collection/wwe";
+
+    /** Opens the owner's site (the WWE collection: latest updates and new games) in the browser. */
+    static void openWebsite(android.app.Activity a) {
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(WEBSITE)));
+        } catch (Exception e) {
+            android.widget.Toast.makeText(a, "No browser found to open " + WEBSITE, android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Download/2K15/mods: files there replace the game's files at the same path inside the game. Made on first use,

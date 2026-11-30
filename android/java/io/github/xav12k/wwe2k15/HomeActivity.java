@@ -245,6 +245,12 @@ public class HomeActivity extends Activity {
             runOnUiThread(() -> openLauncher(null, true));
         }
 
+        /** The "check out latest updates and new games" link: the WWE collection on the owner's site (the URL is fixed here). */
+        @JavascriptInterface
+        public void openWebsite() {
+            runOnUiThread(() -> LauncherActivity.openWebsite(HomeActivity.this));
+        }
+
         @JavascriptInterface
         public void openSection(String id) {
             final String page;
