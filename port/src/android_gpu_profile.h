@@ -136,6 +136,11 @@ inline void Apply() {
       KV{"vulkan_sampler_param_cache", "true"}, KV{"vulkan_viewport_info_cache", "true"},
       KV{"vulkan_deferred_descriptor_writes", "true"},
       KV{"vulkan_async_submit", "true"}, KV{"vulkan_submit_on_wait", "true"},
+      // Mali / Xclipse (GPUs without BC textures): DXT1 loads as ASTC 4x4 (the phone's own compressed format) instead of
+      // being decompressed to RGBA8 (8x the memory and bandwidth). Does nothing on a GPU with BC (Adreno). The WWE 2K14
+      // Android port's phone default (mobile_settings.h, Session 93: Jarrod saw performance increases on his phone).
+      // EAC for DXN / DXT5A stays off there too (lossy: normal maps can show it).
+      KV{"vulkan_texture_transcode", "true"},
   };
   if (renderer == 1) {
     const auto& n = NativeFlags();
