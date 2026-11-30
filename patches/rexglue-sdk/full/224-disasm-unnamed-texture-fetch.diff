@@ -1,0 +1,26 @@
+diff --git a/src/graphics/pipeline/shader/translator_disasm.cpp b/src/graphics/pipeline/shader/translator_disasm.cpp
+index 669073b..79ef161 100644
+--- a/src/graphics/pipeline/shader/translator_disasm.cpp
++++ b/src/graphics/pipeline/shader/translator_disasm.cpp
+@@ -376,8 +376,11 @@ void ParsedTextureFetchInstruction::Disassemble(string::StringBuffer* out) const
+       "keep",
+   };
+   static const char* kAnisoFilterNames[] = {
+-      "disabled", "max1to1", "max2to1", "max4to1", "max8to1", "max16to1", "keep",
++      "disabled", "max1to1", "max2to1", "max4to1", "max8to1", "max16to1", "keep", "keep",
+   };
++  // TRUE NATIVE on WWE 2K15 disassembles shaders the Xbox 360 code never printed: an opcode with no name, or a filter
++  // value past the table (aniso 7), gave strlen a null/garbage pointer (crash in ParsedTextureFetchInstruction::Disassemble).
++  auto safe_name = [](const char* name) { return name ? name : "unknown"; };
+ 
+   out->Append("   ");
+   if (is_predicated) {
+@@ -385,7 +388,7 @@ void ParsedTextureFetchInstruction::Disassemble(string::StringBuffer* out) const
+   } else {
+     out->Append("      ");
+   }
+-  out->Append(opcode_name);
++  out->Append(safe_name(opcode_name));
+   out->Append(' ');
+   bool needs_comma = false;
+   if (has_result()) {
