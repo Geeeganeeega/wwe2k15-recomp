@@ -279,7 +279,7 @@ public class LauncherActivity extends Activity {
 
     /** The Turnip driver packages in assets/drivers/*.zip are unpacked into files/drivers/<name>/ once. */
     private void installBundledDrivers() {
-        int bundled = 1;  // bump when the bundled drivers change
+        int bundled = 2;  // bump when the bundled drivers change
         if (prefs.getInt("bundled_drivers", 0) >= bundled) return;
         try {
             String[] zips = getAssets().list("drivers");
@@ -1637,7 +1637,9 @@ public class LauncherActivity extends Activity {
 
     private String driverLabel(String id) {
         if (id.equals("system")) return "Phone's own driver (safest)";
-        return id.replace('_', ' ') + (id.toLowerCase(Locale.ROOT).contains("turnip") ? " (Turnip, often faster)" : "");
+        String low = id.toLowerCase(Locale.ROOT);
+        if (low.contains("malisx2")) return "MaliSX2 (Mali, experimental: smoother on some Mali phones)";
+        return id.replace('_', ' ') + (low.contains("turnip") ? " (Turnip, often faster)" : "");
     }
 
     private String currentDriver() {
