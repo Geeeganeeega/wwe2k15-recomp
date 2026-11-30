@@ -434,8 +434,7 @@ public class LauncherActivity extends Activity {
         updateBox.setOrientation(LinearLayout.VERTICAL);
         page.addView(updateBox);
         tag(updateBox);
-        if (prefs.getBoolean("check_updates", true))  // the Volvision update channel (replaced the GitHub release check)
-            VolvisionUpdateChannel.checkForUpdates(this, Updater.currentVersion(this), true);
+        // (the automatic Volvision update check runs once per app start on the home screen, HomeActivity; the UPDATES tab's button asks again)
 
         playButton = button("PLAY", v -> startGame());
         playButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);

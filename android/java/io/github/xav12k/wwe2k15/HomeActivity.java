@@ -131,6 +131,7 @@ public class HomeActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
+                checkUpdateOnce();
                 pushInfo();
                 addExtras();
                 refit();
@@ -197,6 +198,16 @@ public class HomeActivity extends Activity {
 
     /** Added at run time (index.html itself is not changed): tiles whose picture is missing show red art instead of a
      *  broken-picture icon, a DLC button next to HOME (Y on a controller), and one tap opens any tile. */
+    // Once per app start (not again when coming back from the game or a settings page): the Volvision update check, so a new
+    // version pops up on the first screen the player sees. "Check for updates when the launcher opens" (UPDATES) still turns it off.
+    private static boolean updateChecked = false;
+
+    private void checkUpdateOnce() {
+        if (updateChecked || !prefs.getBoolean("check_updates", true)) return;
+        updateChecked = true;
+        handler.postDelayed(() -> VolvisionUpdateChannel.checkForUpdates(this, Updater.currentVersion(this), true), 800);
+    }
+
     private void addExtras() {
         if (web == null) return;
         web.evaluateJavascript("(function(){if(document.getElementById('xx-extra'))return;"
