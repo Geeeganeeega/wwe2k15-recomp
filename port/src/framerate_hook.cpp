@@ -369,7 +369,21 @@ REXCVAR_DEFINE_BOOL(wwe2k15_speed_fix, false, "WWE2K15",
                     "The game's time step follows the real frame time, so the game keeps its normal speed at any "
                     "frame rate (40-60 FPS instead of slow motion or a drop to 30)");
 
+// 120 FPS for strong phones (the WWE 2K14 Android port's FRAME RATE 120, its step_rate.h: 120 game steps a second
+// with the guest vblank at 120 Hz, real-time speed; BSD 3-Clause, docs/NOTICE_wwe2k14-recomp.txt). Only in a match:
+// the game's sequence id [[0x838EEC68] + 0] + 48 == 9 (2K14 0x839400F8, mapped by 44 code sites), at its 60 rate,
+// after 5 s of steady frames (2K14 saw a black arena when the end of the in-game load ran at 120, and 2K15 has no load
+// window: any frame over 100 ms drops back to 60 and the 5 s count restarts). Boot, menus and loads stay at 60 (their
+// frame-counted waits). The rate word stays 60 (the game's own 60 / 30 tests); the float step fields say 1/120 s, or
+// with --wwe2k15_speed_fix the real frame time down to 1/120 s. Known limit (as in 2K14): things the game counts in
+// frames (the match clock) run up to 2x fast.
+REXCVAR_DEFINE_BOOL(wwe2k15_fps120, false, "WWE2K15",
+                    "Matches at up to 120 FPS on strong phones (120 Hz screen), at real-time speed; menus stay at 60");
+
 namespace wwe2k15::speed {
+
+inline std::atomic<bool> g_fps120_active{false};
+constexpr uint32_t kSequencePtr = 0x838EEC68;  // 2K14 0x839400F8: [[ptr] + 0] + 48 = the sequence id (9 = in game)
 
 inline float LoadF(uint8_t* base, uint32_t a) {
   uint32_t w = REX_LOAD_U32(a);
@@ -410,12 +424,62 @@ void LogBlock(uint8_t* base, const char* what) {
 void PublishTargetFps(uint8_t* base) {
 #if defined(__ANDROID__)
   static uint32_t published = 0;
+  if (g_fps120_active.load(std::memory_order_relaxed)) {  // Fps120OnFrame set 120
+    published = 120;
+    return;
+  }
   const uint32_t rate = REX_LOAD_U32(step30::kBlock + 8);
   if (rate != published && rate >= 25 && rate <= 60) {
     published = rate;
     rex::cvar::SetFlagByName("present_target_fps", std::to_string(rate));
   }
 #endif
+}
+
+inline void WriteStep(uint8_t* base, float step) {
+  StoreF(base, step30::kBlock + 28, step);
+  StoreF(base, step30::kBlock + 32, 1.0f / step);
+  StoreF(base, step30::kBlock + 36, step * 1000.0f);
+  StoreF(base, step30::kBlock + 60, step * 60.0f);
+  StoreF(base, step30::kBlock + 64, 1.0f / (step * 60.0f));
+}
+
+void Fps120OnFrame(uint8_t* base) {
+  static uint64_t last_ns = 0;
+  static uint32_t steady = 0, last_seq = 0xFFFFFFFFu, seq_logs = 0;
+  const bool on = REXCVAR_GET(wwe2k15_fps120);
+  const uint64_t now_ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                       std::chrono::steady_clock::now().time_since_epoch()).count());
+  const double dt = last_ns ? double(now_ns - last_ns) * 1e-9 : 1.0;
+  last_ns = now_ns;
+  auto valid = [](uint32_t a) { return a >= 0x40000000u && a < 0xE0000000u; };
+  const uint32_t p1 = REX_LOAD_U32(kSequencePtr);
+  const uint32_t p2 = valid(p1) ? REX_LOAD_U32(p1) : 0;
+  const uint32_t seq = valid(p2) ? REX_LOAD_U32(p2 + 48) : 0;
+  if (on && seq != last_seq && seq_logs < 40) {  // (lets a log confirm the sequence ids: 9 = in a match)
+    ++seq_logs;
+    REXLOG_INFO("[wwe2k15][fps120] game sequence {} -> {}", last_seq, seq);
+  }
+  last_seq = seq;
+  // The timing block is checked before 120 turns on (once on, it holds our 1/120 step, not the game's 1/60).
+  const bool block_ok = g_fps120_active.load(std::memory_order_relaxed) || REXCVAR_GET(wwe2k15_speed_fix) ||
+                        BlockLooksRight(base);
+  const bool in_match = on && seq == 9 && REX_LOAD_U32(step30::kBlock + 8) == 60 && block_ok;
+  if (!in_match || dt > 0.1) steady = 0;
+  else if (steady < 100000) ++steady;
+  const bool want = in_match && (g_fps120_active.load(std::memory_order_relaxed) ? steady > 0 : steady >= 300);
+  if (want != g_fps120_active.load(std::memory_order_relaxed)) {
+    g_fps120_active.store(want, std::memory_order_relaxed);
+    rex::cvar::SetFlagByName("gpu_vblank_rate_override_hz", want ? "120" : "0");
+#if defined(__ANDROID__)
+    rex::cvar::SetFlagByName("present_target_fps", want ? "120" : "60");
+#endif
+    if (!want) WriteStep(base, 1.0f / 60.0f);  // the game's own 60 step (Smooth rewrites it next frame anyway)
+    REXLOG_INFO("[wwe2k15][fps120] {} (sequence {}, frame time {:.1f} ms)", want ? "120 FPS on: in a match" :
+                "back to 60 FPS", seq, dt * 1000.0);
+  }
+  if (g_fps120_active.load(std::memory_order_relaxed) && !REXCVAR_GET(wwe2k15_speed_fix))
+    WriteStep(base, 1.0f / 120.0f);
 }
 
 void OnFrame(uint8_t* base) {
@@ -443,13 +507,10 @@ void OnFrame(uint8_t* base) {
   }
   const double dt = double(now_ns - prev_ns) * 1e-9;
   if (dt > 0.25) return;
-  ema += 0.3 * (std::clamp(dt, 1.0 / 60.0, 1.0 / 12.0) - ema);
+  const double min_step = g_fps120_active.load(std::memory_order_relaxed) ? 1.0 / 120.0 : 1.0 / 60.0;
+  ema += 0.3 * (std::clamp(dt, min_step, 1.0 / 12.0) - ema);
   const float step = float(ema);
-  StoreF(base, step30::kBlock + 28, step);
-  StoreF(base, step30::kBlock + 32, 1.0f / step);
-  StoreF(base, step30::kBlock + 36, step * 1000.0f);
-  StoreF(base, step30::kBlock + 60, step * 60.0f);
-  StoreF(base, step30::kBlock + 64, 1.0f / (step * 60.0f));
+  WriteStep(base, step);
   log_sum += dt;
   if (++log_count >= 900) {
     REXLOG_INFO("[wwe2k15][speed] step {:.2f} ms ({:.1f} fps), real frame avg {:.2f} ms over {} frames, game rate {}",
@@ -482,6 +543,7 @@ void Wwe2k15TnPresentHook(PPCContext& ctx, uint8_t* base);  // tn_hooks.cpp: TRU
 #endif
 extern "C" REX_FUNC(sub_82BADF20) {
   Wwe2k15OnGuestPresent(base);
+  wwe2k15::speed::Fps120OnFrame(base);
   wwe2k15::speed::OnFrame(base);
   wwe2k15::speed::PublishTargetFps(base);
 #if defined(__ANDROID__)
