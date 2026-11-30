@@ -1510,16 +1510,8 @@ public class LauncherActivity extends Activity {
             a.add("--wwe2k15_thermal_guard=" + prefs.getBoolean("thermal_guard", true));
             a.add("--wwe2k15_pacing=" + (prefs.getBoolean("pacing_fast", false) ? 1 : 0));
             a.add("--gpu_dynamic_shadows=" + prefs.getBoolean("shadows", false));
-            if (prefs.getInt("renderer", 0) == 0 && isMaliGpu()) {
-                // TRUE NATIVE (port/src/tn_hooks.cpp), on by itself on Mali GPUs: NATIVE's truth frames need blending on
-                // RGBA32F targets, which Mali-G57 class GPUs lack (log: "post stays emulated"), so every frame went to the
-                // slow path; TRUE NATIVE draws without an EDRAM buffer. Same extra settings as the WWE 2K17 port: the
-                // 2K14 skinning shortcuts off (they match 2K14's shaders).
-                a.add("--wwe2k14_d3d_owned=true");
-                for (String f : new String[] {"gpu_native_swap_skip_translation", "gpu_native_swap_skip_translation_pixel",
-                        "gpu_native_skin_once", "gpu_native_skin_with_input", "gpu_native_skin_bind_lean",
-                        "gpu_native_own_crowd_all", "gpu_native_crowd_input"}) a.add("--" + f + "=false");
-            }
+            // TRUE NATIVE is no longer turned on by itself on Mali GPUs: it gave a black screen on a Dimensity 8300
+            // (Mali-G615). Mali phones now run plain NATIVE (or Standard) like every other phone.
             a.add("--gpu_depth_of_field=" + prefs.getBoolean("dof", false));  // (the 2K16 port's DoF option)
             a.add("--xam_fake_live=" + prefs.getBoolean("online", false));  // SDK patch 219 (online revival)
             a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
