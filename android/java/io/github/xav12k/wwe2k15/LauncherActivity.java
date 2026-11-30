@@ -43,6 +43,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
 
+import android.os.Environment;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -1490,6 +1491,7 @@ public class LauncherActivity extends Activity {
             a.add("--wwe2k15_update_dir=" + GameFiles.updateDir().getAbsolutePath());
             String found = prefs.getString("dlc_found_dirs", "");
             if (!found.isEmpty()) a.add("--wwe2k15_dlc_scan_dirs=" + found);  // DLC found anywhere on the storage
+            a.add("--wwe2k15_mods_dir=" + modsFolder().getAbsolutePath());  // Download/2K15/mods (made with a note)
             boolean tuPackage = false;
             for (GameFiles.Package p : GameFiles.packages()) if (p.type == GameFiles.TYPE_TITLE_UPDATE) tuPackage = true;
             if (tuPackage || new File(GameFiles.updateDir(), "default.xexp").isFile())
@@ -2159,6 +2161,25 @@ public class LauncherActivity extends Activity {
         }
         prefs.edit().putString("gpu_name", name).apply();
         return name;
+    }
+
+    /** Download/2K15/mods: files there replace the game's files at the same path inside the game. Made on first use,
+     *  with a short note, so the player finds it in the file manager. */
+    private File modsFolder() {
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "2K15/mods");
+        try {
+            if (!dir.isDirectory() && dir.mkdirs()) {
+                try (java.io.FileWriter w = new java.io.FileWriter(new File(dir, "README.txt"))) {
+                    w.write("WWE 2K15 mods\n\n"
+                            + "Put modded game files here with the same folder path they have inside the game.\n"
+                            + "Example: a modded menu.pac goes in  mods/pac/menu/menu.pac\n\n"
+                            + "Use mods made for WWE 2K15 on Xbox 360 / PS3 (last-gen). PC 2K15 mods and 2K14 files do not work.\n"
+                            + "To undo a mod, delete its file. The game itself is never changed.\n");
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return dir;
     }
 
     private boolean isMaliGpu() {

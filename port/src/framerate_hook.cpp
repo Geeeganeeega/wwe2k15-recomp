@@ -28,6 +28,8 @@
 
 REXCVAR_DEFINE_BOOL(wwe2k15_show_fps, false, "WWE2K15", "Show an FPS counter in the game");
 REXCVAR_DEFINE_BOOL(wwe2k15_mods, true, "WWE2K15", "Load replacement files from the mods folder");
+REXCVAR_DEFINE_STRING(wwe2k15_mods_dir, "", "WWE2K15",
+                      "The mods folder (empty: mods beside the exe; Android: the launcher passes Download/2K15/mods)");
 
 REXCVAR_DEFINE_BOOL(wwe2k15_60fps, true, "WWE2K15",
                     "Entrances and victory scenes at 60 FPS (50 on PAL) instead of the console's 30 (25); false = original 30");

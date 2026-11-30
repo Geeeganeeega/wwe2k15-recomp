@@ -64,6 +64,7 @@
 #endif
 REXCVAR_DECLARE(bool, wwe2k15_show_fps);
 REXCVAR_DECLARE(bool, wwe2k15_mods);
+REXCVAR_DECLARE(std::string, wwe2k15_mods_dir);
 #if defined(_WIN32)
 void InstallWwe2k15CrashReporter();  // crash_report.cpp (Windows only)
 #endif
@@ -501,12 +502,14 @@ class Wwe2k15App : public rex::ReXApp {
     REXLOG_INFO("Title update mounted at {}", update_root.string());
   }
 
-  // Mods: files in <exe>\mods replace the game's files at the same relative path (for example
-  // mods\pac\menu\menu.pac), for both GAME: and the title update's UPDATE:. Read-only; the
-  // game folder itself is never modified. Disabled with --wwe2k15_mods=false.
+  // Mods: files in <exe>\mods (or --wwe2k15_mods_dir; on Android Download/2K15/mods) replace the game's files at the
+  // same relative path (for example mods\pac\menu\menu.pac), for both GAME: (a game folder or a disc image: both are
+  // mounted at \Device\Harddisk0\Partition1) and the title update's UPDATE:. Read-only; the game itself is never
+  // modified. Disabled with --wwe2k15_mods=false.
   void MountMods() {
     if (!REXCVAR_GET(wwe2k15_mods) || mods_mounted_) return;
-    const auto mods = AppFolder() / "mods";
+    const std::string mods_dir = REXCVAR_GET(wwe2k15_mods_dir);
+    const auto mods = mods_dir.empty() ? AppFolder() / "mods" : std::filesystem::path(mods_dir);
     std::error_code ec;
     size_t files = 0;
     for (const auto& e : std::filesystem::recursive_directory_iterator(mods, ec))
