@@ -24,6 +24,10 @@
 
 REXCVAR_DEFINE_INT32(wwe2k15_renderer, 1, "wwe2k15", "Android renderer: 1 NATIVE (WWE 2K14 port's), 0 STANDARD").range(0, 1);
 
+REXCVAR_DEFINE_BOOL(wwe2k15_more_2k14_fixes, false, "wwe2k15",
+                    "Android: the WWE 2K14 port's remaining command-processor / upload / pacing settings (its Session 6, 7 and "
+                    "95 sets, each shadow-compared there), for both renderers (launcher switch)");
+
 namespace wwe2k15::gpu_profile {
 
 using KV = std::pair<const char*, const char*>;
@@ -147,6 +151,22 @@ inline void Apply() {
       // one-off copy at once and the 1024-wide ones for 60 frames after it, for a build the untile hook would miss.
       KV{"readback_resolve_attire_latch", "60"},
   };
+  if (REXCVAR_GET(wwe2k15_more_2k14_fixes)) {
+    // From the WWE 2K14 port (src/wwe2k14_app.h): Session 6 (CP2 request ranges without allocation, CP9 system constants
+    // skipped when unchanged, DRAIN: no drain at swap, H1: no command-processor wait on background pipeline compiles
+    // - a draw whose pipeline is not ready holds its frame, so first-time shader hitches get shorter, precise guest
+    // vblanks), Session 7 (UPSKIP: re-uploads of unchanged shared-memory pages skipped) and Session 95's lean set (merged
+    // upload hoists, tight hoist barrier, UI idle wait). Left out: gpu_rt_cache_skip_unchanged (FSI render targets only),
+    // kernel_* timing and wwe2k14_* settings.
+    const std::vector<KV> more = {
+        KV{"gpu_request_ranges_fast", "true"}, KV{"vulkan_system_constants_skip", "true"},
+        KV{"vulkan_async_swap", "true"}, KV{"vulkan_pipeline_no_submit_wait", "true"},
+        KV{"gpu_vblank_precise_timer", "true"}, KV{"gpu_upload_skip_unchanged", "true"},
+        KV{"vulkan_upload_hoist_merge", "true"}, KV{"vulkan_hoist_tight_barrier", "true"},
+        KV{"present_ui_idle_wait_ms", "8"},
+    };
+    set.insert(set.end(), more.begin(), more.end());
+  }
   if (renderer == 1) {
     const auto& n = NativeFlags();
     set.insert(set.end(), n.begin(), n.end());

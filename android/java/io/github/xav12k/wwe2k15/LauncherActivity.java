@@ -537,6 +537,9 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("Wait for shaders (no black models): the game waits until each shader is ready, so wrestlers "
                 + "and created attires are never black (short freezes the first time). Off = faster, models can be black at first",
                 prefs.getBoolean("wait_shaders", false), c -> prefs.edit().putBoolean("wait_shaders", c).apply()));
+        settings.addView(checkbox("More speed fixes from 2K14 (test): fewer waits on shaders, fewer repeated uploads. "
+                + "Turn it off if textures look stale or wrong", prefs.getBoolean("more_fixes", true),
+                c -> prefs.edit().putBoolean("more_fixes", c).apply()));
         settings.addView(checkbox("Online (test): the game sees your profile as signed in to Xbox Live and goes to "
                 + "the fan revival server. Turn it off if menus freeze or the game crashes", prefs.getBoolean("online", false),
                 c -> prefs.edit().putBoolean("online", c).apply()));
@@ -1537,6 +1540,7 @@ public class LauncherActivity extends Activity {
             }
             a.add("--gpu_depth_of_field=" + prefs.getBoolean("dof", false));  // (the 2K16 port's DoF option)
             if (prefs.getBoolean("wait_shaders", false)) a.add("--async_shader_compilation=false");  // (as the 2K17 port)
+            a.add("--wwe2k15_more_2k14_fixes=" + prefs.getBoolean("more_fixes", true));  // port/src/android_gpu_profile.h
             a.add("--xam_fake_live=" + prefs.getBoolean("online", false));  // SDK patch 219 (online revival)
             a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("black_fix", true)) {
