@@ -136,20 +136,28 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             at("", TAUNT_PAD, SH_CIRCLE, 0.292f, 0.763f, 0.400f, 0.400f),
             at("", RS_PAD, SH_CIRCLE, 0.656f, 0.794f, 0.237f, 0.293f),
             new Btn("HIDE", "", COLLAPSE, 0, true, 0.10f, 0.055f, 0.028f),  // placed 16 dp from the corner
+            // The left stick's home spot and size (outer ring 29.3 % of the height at x 13.1 %, y 47.4 %): listed last so
+            // the editor can move and resize it too, and saved layouts keep their indices.
+            at("", LSTICK, SH_CIRCLE, 0.131f, 0.474f, 0.293f, 0.293f),
     };
-    private static final int RS_PAD = 200, COLLAPSE = 201, TAUNT_PAD = 202;  // not gamepad buttons
+    private static final int RS_PAD = 200, COLLAPSE = 201, TAUNT_PAD = 202, LSTICK = 203;  // not gamepad buttons
     // The D-pad's four directions: pressed through press() like any button, never hit-tested as discs.
     private final Btn[] padBtns = {new Btn("", "", UP, 0, false, 0, 0, 0), new Btn("", "", LEFT, 0, false, 0, 0, 0),
             new Btn("", "", RIGHT, 0, false, 0, 0, 0), new Btn("", "", DOWN, 0, false, 0, 0, 0)};
     private static final float[] PAD_DX = {0, -1, 1, 0}, PAD_DY = {-1, 0, 0, 1};  // up, left, right, down
     private int padPointer = -1, padDir = -1;  // padDir: index in padBtns, -1 none
-    private Btn padBtn() { return buttons[buttons.length - 3]; }
-    private Btn collapseBtn() { return buttons[buttons.length - 1]; }
+    private Btn byId(int id) {
+        for (Btn b : buttons) if (b.id == id) return b;
+        throw new IllegalStateException("no control " + id);
+    }
+    private Btn padBtn() { return byId(TAUNT_PAD); }
+    private Btn collapseBtn() { return byId(COLLAPSE); }
+    private Btn lstickBtn() { return byId(LSTICK); }
     private float scale = 1f;  // "Button size": small / medium (the design's own sizes) / large
     private boolean collapsed;
     private int collapsePointer = -1;
     private boolean collapseLong;
-    private Btn rsBtn() { return buttons[buttons.length - 2]; }
+    private Btn rsBtn() { return byId(RS_PAD); }
 
     // Movement stick: appears where the left thumb lands (left half, lower part). Right stick: fixed and small.
     private int stickPointer = -1;
@@ -318,7 +326,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         place();
         ring.setStrokeWidth(Math.max(2f, h / 360f));
-        float bw = 0.16f * h, bh = 0.09f * h, gap = 0.02f * h, x0 = w / 2f - 2 * bw - 1.5f * gap, y0 = 0.17f * h;
+        float bw = 0.16f * h, bh = 0.09f * h, gap = 0.02f * h, x0 = w / 2f - 2 * bw - 1.5f * gap, y0 = 0.40f * h;
         for (int i = 0; i < 4; ++i) editBar[i] = new RectF(x0 + i * (bw + gap), y0, x0 + i * (bw + gap) + bw, y0 + bh);
     }
 
@@ -338,10 +346,12 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         }
         Btn rs = rsBtn();
         rsR = rs.r; rsCx = rs.cx; rsCy = rs.cy;
-        // Left stick: outer ring 29.3 % of the height at x 13.1 %, y 47.4 %; its run edge (stickR * 1.25) is the ring.
-        stickR = 0.1465f * h * scale / 1.25f;
-        stickHomeX = Math.max(stickR * 1.25f, 0.131f * REF_ASPECT * h * scale);
-        stickHomeY = Math.max(stickR * 1.25f, 0.474f * h * scale);
+        // Left stick: its listed spot and size (default: outer ring 29.3 % of the height at x 13.1 %, y 47.4 %; the editor
+        // moves and resizes it like a button); the ring is stickR * 1.25.
+        Btn ls = lstickBtn();
+        stickR = ls.r / 1.25f;
+        stickHomeX = ls.cx;
+        stickHomeY = ls.cy;
         // HIDE: a slanted tag 16 dp from the top and right edges.
         float th = Math.max(28 * dp, 0.056f * h), tw = th * 2.6f;
         hideRect.set(w - 16 * dp - tw, 16 * dp, w - 16 * dp, 16 * dp + th);
@@ -415,7 +425,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         Btn best = null;
         float bestD = Float.MAX_VALUE;
         for (Btn b : buttons) {
-            if (b.id == RS_PAD || b.id == TAUNT_PAD || (collapsed && b.id != COLLAPSE && b.id != START)) continue;
+            if (b.id == RS_PAD || b.id == TAUNT_PAD || b.id == LSTICK || (collapsed && b.id != COLLAPSE && b.id != START)) continue;
             float d = (float) Math.hypot(x - b.cx, y - b.cy);
             if (b.id == COLLAPSE) {
                 if (x >= hideRect.left - 8 * dp && x <= hideRect.right + 8 * dp && y >= hideRect.top - 8 * dp
@@ -464,10 +474,18 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             sendRs();
             return;
         }
-        if (stickPointer < 0 && x < getWidth() * 0.5f && y > getHeight() * 0.35f) {
+        // The stick: a touch on (or near) its own spot, wherever the layout editor put it, or anywhere in the free lower
+        // left (it appears where the thumb lands).
+        final boolean nearHome = Math.hypot(x - stickHomeX, y - stickHomeY) < stickR * 1.25f * 1.3f;
+        if (stickPointer < 0 && (nearHome || (x < getWidth() * 0.5f && y > getHeight() * 0.35f))) {
             stickPointer = pid;
-            stickBaseX = Math.max(stickR, Math.min(x, getWidth() * 0.5f - stickR));
-            stickBaseY = Math.max(getHeight() * 0.35f + stickR * 0.5f, Math.min(y, getHeight() - stickR));
+            if (nearHome) {
+                stickBaseX = Math.max(stickR, Math.min(x, getWidth() - stickR));
+                stickBaseY = Math.max(stickR, Math.min(y, getHeight() - stickR));
+            } else {
+                stickBaseX = Math.max(stickR, Math.min(x, getWidth() * 0.5f - stickR));
+                stickBaseY = Math.max(getHeight() * 0.35f + stickR * 0.5f, Math.min(y, getHeight() - stickR));
+            }
             stickX = x; stickY = y;
             sendStick();
         }
@@ -630,7 +648,8 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
                 for (int i = 0; i < 4; ++i) {
                     if (!editBar[i].contains(x, y)) continue;
                     if (i < 2 && editSel != null) {
-                        editSel.fr = Math.max(0.035f, Math.min(0.22f, editSel.fr * (i == 0 ? 0.9f : 1.1f)));
+                        float maxR = editSel.id == TAUNT_PAD || editSel.id == RS_PAD || editSel.id == LSTICK ? 0.32f : 0.22f;
+                        editSel.fr = Math.max(0.035f, Math.min(maxR, editSel.fr * (i == 0 ? 0.9f : 1.1f)));
                     } else if (i == 2) {
                         for (Btn b : buttons) { b.fx = b.dfx; b.fy = b.dfy; b.fr = b.dfr; }
                         editSel = null;
@@ -710,7 +729,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         final long now = SystemClock.uptimeMillis(), wall = System.currentTimeMillis();
         boolean animating = false;
         for (Btn b : buttons) {
-            if (b.id == RS_PAD || b.id == TAUNT_PAD || b.id == COLLAPSE) continue;
+            if (b.id == RS_PAD || b.id == TAUNT_PAD || b.id == COLLAPSE || b.id == LSTICK) continue;
             if (collapsed && b.id != START) continue;
             if (b.normal == null) continue;
             boolean down = b.pointer >= 0 || (b.id == TRIGGER + AX_LT && ltDown);
@@ -851,7 +870,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         builtHeight = h;
         builtShadow = shadowLevel;
         for (Btn b : buttons) {
-            if (b.id == COLLAPSE || b.id == RS_PAD || b.id == TAUNT_PAD) continue;
+            if (b.id == COLLAPSE || b.id == RS_PAD || b.id == TAUNT_PAD || b.id == LSTICK) continue;
             int key = Math.round(b.r);
             if (!all && b.normal != null && b.builtFor == key) continue;
             recycle(b.normal); recycle(b.pressed); recycle(b.slotBmp);
