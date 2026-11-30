@@ -434,7 +434,8 @@ public class LauncherActivity extends Activity {
         updateBox.setOrientation(LinearLayout.VERTICAL);
         page.addView(updateBox);
         tag(updateBox);
-        if (prefs.getBoolean("check_updates", true)) Updater.check(this, true, this::showUpdate);
+        if (prefs.getBoolean("check_updates", true))  // the Volvision update channel (replaced the GitHub release check)
+            VolvisionUpdateChannel.checkForUpdates(this, Updater.currentVersion(this), true);
 
         playButton = button("PLAY", v -> startGame());
         playButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
@@ -649,7 +650,8 @@ public class LauncherActivity extends Activity {
         LinearLayout upd = section(page, "Updates");
         upd.addView(checkbox("Check for updates when the launcher opens", prefs.getBoolean("check_updates", true),
                 c -> prefs.edit().putBoolean("check_updates", c).apply()));
-        upd.addView(button("Check for updates now", v -> Updater.check(this, false, this::showUpdate)), wrap(dp(4)));
+        upd.addView(button("Check for updates now",
+                v -> VolvisionUpdateChannel.checkForUpdates(this, Updater.currentVersion(this), false)), wrap(dp(4)));
 
         // ---- SAVES
         currentTab = "SAVES";
