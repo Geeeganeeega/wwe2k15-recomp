@@ -28,6 +28,9 @@ REXCVAR_DEFINE_BOOL(wwe2k15_more_2k14_fixes, false, "wwe2k15",
                     "Android: the WWE 2K14 port's remaining command-processor / upload / pacing settings (its Session 6, 7 and "
                     "95 sets, each shadow-compared there), for both renderers (launcher switch)");
 
+REXCVAR_DEFINE_BOOL(wwe2k15_native_2k16, false, "wwe2k15",
+                    "Android NATIVE: the WWE 2K16 port's newer truth-frame settings (launcher switch, off by default)");
+
 namespace wwe2k15::gpu_profile {
 
 using KV = std::pair<const char*, const char*>;
@@ -170,6 +173,26 @@ inline void Apply() {
   if (renderer == 1) {
     const auto& n = NativeFlags();
     set.insert(set.end(), n.begin(), n.end());
+    if (REXCVAR_GET(wwe2k15_native_2k16)) {
+      // The WWE 2K16 Android port's NATIVE list (r21-full) minus what we already set: copies served ahead of use, dead
+      // copies / passes / resolves dropped, deferred resolves, direct aliasing of resolved targets, exact rows, cube-face
+      // fills, clears as attachment clears. All are SDK settings (they exist in this SDK); their result on WWE 2K15 is
+      // untested, so a launcher switch (off by default). Left out: gpu_native_trust_geometry_pages and
+      // gpu_native_vertex_endian_spec (stretched geometry on 2K15 / 2K16), gpu_native_frame_answers_lean (needs the
+      // Native frame switch) and gpu_scene_crowd_cull (2K14 crowd data).
+      const std::vector<KV> k16 = {
+          KV{"gpu_native_truth_alias_direct", "true"}, KV{"gpu_native_truth_alias_direct_lazy_flush", "true"},
+          KV{"gpu_native_truth_alias_direct_rgba16", "true"}, KV{"gpu_native_truth_carry_copies", "true"},
+          KV{"gpu_native_truth_clear_attachments", "true"}, KV{"gpu_native_truth_cover_outdated", "true"},
+          KV{"gpu_native_truth_dedupe_state", "true"}, KV{"gpu_native_truth_defer_depth_resolves", "true"},
+          KV{"gpu_native_truth_defer_full_resolves", "true"}, KV{"gpu_native_truth_defer_memory_resolves", "true"},
+          KV{"gpu_native_truth_drop_dead_copies", "true"}, KV{"gpu_native_truth_drop_dead_passes", "true"},
+          KV{"gpu_native_truth_exact_rows", "true"}, KV{"gpu_native_truth_fill_cube_faces", "true"},
+          KV{"gpu_native_truth_serve_ahead", "true"}, KV{"gpu_native_truth_serve_copies", "true"},
+          KV{"gpu_native_truth_skip_writeback_depth", "true"}, KV{"gpu_native_truth_texture_only_cube_faces", "true"},
+      };
+      set.insert(set.end(), k16.begin(), k16.end());
+    }
   }
   int applied = 0;
   std::string failed, kept;
