@@ -521,7 +521,7 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("Streak fix (light, NATIVE): for the long stretched lines across the ring with the "
                 + "phone's own Adreno driver", prefs.getBoolean("streak_light", true),
                 c -> prefs.edit().putBoolean("streak_light", c).apply()));
-        settings.addView(checkbox("NATIVE+ (test, NATIVE): the 2K17 port's fast preset in one tap: Native frame on and "
+        settings.addView(checkbox("NATIVE+ (test, NATIVE): fast preset in one tap: Native frame on and "
                 + "wrestler shadows off. Turn it off if the game crashes after a minute", prefs.getBoolean("native_plus", false),
                 c -> prefs.edit().putBoolean("native_plus", c).apply()));
         settings.addView(checkbox("Native frame (test, NATIVE): the game and the renderer stop taking turns. Faster on "
@@ -537,10 +537,10 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("Wait for shaders (no black models): the game waits until each shader is ready, so wrestlers "
                 + "and created attires are never black (short freezes the first time). Off = faster, models can be black at first",
                 prefs.getBoolean("wait_shaders", false), c -> prefs.edit().putBoolean("wait_shaders", c).apply()));
-        settings.addView(checkbox("More NATIVE settings from 2K16 (test, NATIVE): 18 newer renderer settings, may be faster. "
+        settings.addView(checkbox("More NATIVE settings (test, NATIVE): 18 newer renderer settings, may be faster. "
                 + "Turn it off if the picture looks wrong", prefs.getBoolean("native_2k16", false),
                 c -> prefs.edit().putBoolean("native_2k16", c).apply()));
-        settings.addView(checkbox("More speed fixes from 2K14 (test): fewer waits on shaders, fewer repeated uploads. "
+        settings.addView(checkbox("More speed fixes (test): fewer waits on shaders, fewer repeated uploads. "
                 + "Turn it off if textures look stale or wrong", prefs.getBoolean("more_fixes", true),
                 c -> prefs.edit().putBoolean("more_fixes", c).apply()));
         settings.addView(checkbox("Online (test): the game sees your profile as signed in to Xbox Live and goes to "
@@ -2202,7 +2202,7 @@ public class LauncherActivity extends Activity {
                     w.write("WWE 2K15 mods\n\n"
                             + "Put modded game files here with the same folder path they have inside the game.\n"
                             + "Example: a modded menu.pac goes in  mods/pac/menu/menu.pac\n\n"
-                            + "Use mods made for WWE 2K15 on Xbox 360 / PS3 (last-gen). PC 2K15 mods and 2K14 files do not work.\n"
+                            + "Use mods made for WWE 2K15 on Xbox 360 / PS3 (last-gen). PC 2K15 mods and files from other WWE games do not work.\n"
                             + "To undo a mod, delete its file. The game itself is never changed.\n");
                 }
             }
