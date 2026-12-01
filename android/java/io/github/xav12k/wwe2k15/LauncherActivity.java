@@ -521,6 +521,9 @@ public class LauncherActivity extends Activity {
         settings.addView(checkbox("Streak fix (light, NATIVE): for the long stretched lines across the ring with the "
                 + "phone's own Adreno driver", prefs.getBoolean("streak_light", true),
                 c -> prefs.edit().putBoolean("streak_light", c).apply()));
+        settings.addView(checkbox("NATIVE+ (test, NATIVE): the 2K17 port's fast preset in one tap: Native frame on and "
+                + "wrestler shadows off. Turn it off if the game crashes after a minute", prefs.getBoolean("native_plus", false),
+                c -> prefs.edit().putBoolean("native_plus", c).apply()));
         settings.addView(checkbox("Native frame (test, NATIVE): the game and the renderer stop taking turns. Faster on "
                 + "some phones; turn it off if the game crashes after a minute", prefs.getBoolean("native_frame", false),
                 c -> prefs.edit().putBoolean("native_frame", c).apply()));
@@ -1542,6 +1545,13 @@ public class LauncherActivity extends Activity {
                         "gpu_native_truth_defer_dest_use", "gpu_native_truth_defer_dest_use_scaled",
                         "gpu_native_truth_skip_repeat_resolves"}) a.add("--" + f + "=false");
                 a.add("--gpu_native_truth_drop_dead_resolves=0");
+            }
+            if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("native_plus", false)) {
+                // NATIVE+ of the 2K17 port: its other 11 settings are already in the NATIVE profile here (and its
+                // skip_writeback / defer_dest_use stay governed by "Fix black fades", which 2K15 needs)
+                a.add("--gpu_native_frame=true");
+                a.add("--gpu_native_frame_answers_lean=true");
+                a.add("--gpu_dynamic_shadows=false");
             }
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("native_frame", false)) {
                 a.add("--gpu_native_frame=true");
