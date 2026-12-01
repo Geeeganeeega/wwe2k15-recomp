@@ -1998,21 +1998,9 @@ public class LauncherActivity extends Activity {
 
     private LinearLayout updateBox;
 
-    private void showUpdate(Updater.Release r) {
-        if (updateBox == null) return;
-        updateBox.removeAllViews();
-        LinearLayout box = section(updateBox, "Update available: " + r.tag);
-        String notes = r.notes.length() > 600 ? r.notes.substring(0, 600) + "…" : r.notes;
-        box.addView(text(notes.replace("**", "").replace("## ", ""), 13, DIM));
-        box.addView(button("Download and install " + r.tag + " (" + (r.apkSize >> 20) + " MB)",
-                v -> Updater.downloadAndInstall(this, r)), wrap(dp(6)));
-        box.addView(text("Your game files, saves and settings stay.", 13, DIM));
-    }
-
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        Updater.handleStatus(this, intent);
         String page = intent.getStringExtra(EXTRA_OPEN_PAGE);
         boolean startNow = intent.getBooleanExtra(EXTRA_START_GAME, false);
         if ((page != null || startNow) && homeView != null) {
