@@ -20,6 +20,7 @@
 
 #include "android_perf.h"
 #include "android_perf_hint.h"
+#include "android_stall_watch.h"
 #include "thread_stats.h"
 
 extern std::atomic<uint64_t> g_wwe2k15_present_count;  // framerate_hook.cpp
@@ -93,6 +94,7 @@ inline uint32_t GameFps() {
 
 inline void OnPresent() {
   const uint64_t n = g_wwe2k15_present_count.load(std::memory_order_relaxed);
+  if (n == 1) wwe2k15::stallwatch::Start();  // logs "[stall]" lines when a frame takes over 200 ms
   if (n == 1 || n % 1800 == 0) REXLOG_INFO("[wwe2k15] guest frame {}", n);
   if (n % 900 == 0) wwe2k15::threadstats::Report(n);
   const uint32_t game_fps = GameFps();
