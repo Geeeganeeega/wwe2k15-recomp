@@ -30,6 +30,7 @@ set(WWE2K15_SOURCES
     src/text_hook.cpp
     src/text_entry_kbd.cpp
     src/crash_guards.cpp
+    src/cpu_heap_topedge.cpp
     src/job_dispatch_fix.cpp
     src/logo_import.cpp
     src/quit_entry.cpp
@@ -75,6 +76,7 @@ if(WWE2K15_NATIVE_RENDERER)
         src/text_hook.cpp
         src/text_entry_kbd.cpp
         src/crash_guards.cpp
+        src/cpu_heap_topedge.cpp
         src/job_dispatch_fix.cpp
         src/logo_import.cpp
         src/quit_entry.cpp
