@@ -3,7 +3,7 @@
      HomeActivity is the start screen (WebView), LauncherActivity holds the settings pages, WWE2K15Activity runs the game, TouchLayoutActivity edits the touch controls.
      versionCode / versionName are overridden by tools/android/build_apk.sh. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.xav12k.wwe2k15"
+    package="com.wwe2k15.volvisionmods"
     android:versionCode="1"
     android:versionName="0.1.0-dev">
 
@@ -30,7 +30,7 @@
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:enableOnBackInvokedCallback="false"
         android:hardwareAccelerated="true">
-        <activity android:name="io.github.xav12k.wwe2k15.WWE2K15Activity"
+        <activity android:name="com.wwe2k15.volvisionmods.WWE2K15Activity"
             android:label="@string/app_name"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleInstance"
@@ -40,13 +40,13 @@
             android:resizeableActivity="false"
             android:exported="false">
         </activity>
-        <activity android:name="io.github.xav12k.wwe2k15.TouchLayoutActivity"
+        <activity android:name="com.wwe2k15.volvisionmods.TouchLayoutActivity"
             android:label="@string/app_name"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="false" />
-        <activity android:name="io.github.xav12k.wwe2k15.LauncherActivity"
+        <activity android:name="com.wwe2k15.volvisionmods.LauncherActivity"
             android:label="@string/app_name"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
             android:screenOrientation="sensorLandscape"
@@ -55,7 +55,7 @@
             android:exported="true" />
         <!-- the home screen: Shadow Xavier's WebView design (assets/launcher/index.html); the settings pages stay in
              LauncherActivity -->
-        <activity android:name="io.github.xav12k.wwe2k15.HomeActivity"
+        <activity android:name="com.wwe2k15.volvisionmods.HomeActivity"
             android:label="@string/app_name"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
             android:screenOrientation="sensorLandscape"
@@ -67,8 +67,8 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <activity-alias android:name="io.github.xav12k.wwe2k15.SettingsAlias"
-            android:targetActivity="io.github.xav12k.wwe2k15.LauncherActivity"
+        <activity-alias android:name="com.wwe2k15.volvisionmods.SettingsAlias"
+            android:targetActivity="com.wwe2k15.volvisionmods.LauncherActivity"
             android:label="@string/settings_name"
             android:exported="true">
         </activity-alias>

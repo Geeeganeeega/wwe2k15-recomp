@@ -1,4 +1,4 @@
-package io.github.xav12k.wwe2k15;
+package com.wwe2k15.volvisionmods;
 
 /** Build switches. EXTRAS: mods (2K14 porter, game file mods, creations), custom music, save sync and the testing
  * options. Off in the public release build; build_apk.sh EXTRAS=1 turns it on. */

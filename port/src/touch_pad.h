@@ -53,12 +53,12 @@ using namespace wwe2k15_touch;
 extern "C" {
 
 // Returns true once the virtual pad exists (Java retries until the game has initialised SDL's gamepad support).
-JNIEXPORT jboolean JNICALL Java_io_github_xav12k_wwe2k15_TouchControls_nativeAttach(JNIEnv*, jclass) {
+JNIEXPORT jboolean JNICALL Java_com_wwe2k15_volvisionmods_TouchControls_nativeAttach(JNIEnv*, jclass) {
   std::lock_guard<std::mutex> lock(g_mu);
   return EnsureAttached() ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT void JNICALL Java_io_github_xav12k_wwe2k15_TouchControls_nativeDetach(JNIEnv*, jclass) {
+JNIEXPORT void JNICALL Java_com_wwe2k15_volvisionmods_TouchControls_nativeDetach(JNIEnv*, jclass) {
   std::lock_guard<std::mutex> lock(g_mu);
   if (g_joy) SDL_CloseJoystick(g_joy);
   if (g_id) SDL_DetachVirtualJoystick(g_id);
@@ -66,13 +66,13 @@ JNIEXPORT void JNICALL Java_io_github_xav12k_wwe2k15_TouchControls_nativeDetach(
   g_id = 0;
 }
 
-JNIEXPORT void JNICALL Java_io_github_xav12k_wwe2k15_TouchControls_nativeButton(JNIEnv*, jclass, jint button, jboolean down) {
+JNIEXPORT void JNICALL Java_com_wwe2k15_volvisionmods_TouchControls_nativeButton(JNIEnv*, jclass, jint button, jboolean down) {
   std::lock_guard<std::mutex> lock(g_mu);
   if (g_joy) SDL_SetJoystickVirtualButton(g_joy, button, down == JNI_TRUE);
 }
 
 // value: -1..1 for the sticks (y down positive), 0..1 for the triggers.
-JNIEXPORT void JNICALL Java_io_github_xav12k_wwe2k15_TouchControls_nativeAxis(JNIEnv*, jclass, jint axis, jfloat value) {
+JNIEXPORT void JNICALL Java_com_wwe2k15_volvisionmods_TouchControls_nativeAxis(JNIEnv*, jclass, jint axis, jfloat value) {
   std::lock_guard<std::mutex> lock(g_mu);
   if (!g_joy) return;
   float v = value;

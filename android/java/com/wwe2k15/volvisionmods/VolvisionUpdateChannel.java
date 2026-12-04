@@ -1,4 +1,4 @@
-package io.github.xav12k.wwe2k15;
+package com.wwe2k15.volvisionmods;
 
 import android.app.Activity;
 import android.app.AlertDialog;

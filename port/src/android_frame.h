@@ -131,7 +131,7 @@ inline void OnPresent() {
 
 void Wwe2k15AndroidOnPresent() { wwe2k15::android_frame::OnPresent(); }
 
-extern "C" JNIEXPORT jlong JNICALL Java_io_github_xav12k_wwe2k15_WWE2K15Activity_nativeFrameCount(JNIEnv*, jclass) {
+extern "C" JNIEXPORT jlong JNICALL Java_com_wwe2k15_volvisionmods_WWE2K15Activity_nativeFrameCount(JNIEnv*, jclass) {
   static bool logged = false;
   if (!logged) {
     logged = true;

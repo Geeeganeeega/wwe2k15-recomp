@@ -5,7 +5,7 @@
         android:shortcutShortLabel="@string/settings_short"
         android:shortcutLongLabel="@string/settings_name">
         <intent android:action="android.intent.action.VIEW"
-            android:targetPackage="io.github.xav12k.wwe2k15"
-            android:targetClass="io.github.xav12k.wwe2k15.SettingsAlias" />
+            android:targetPackage="com.wwe2k15.volvisionmods"
+            android:targetClass="com.wwe2k15.volvisionmods.SettingsAlias" />
     </shortcut>
 </shortcuts>

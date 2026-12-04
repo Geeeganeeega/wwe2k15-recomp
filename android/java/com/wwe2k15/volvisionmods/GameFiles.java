@@ -5,7 +5,7 @@
 //     into <files>/update and installs the DLC itself at start (port/src/dlc_install.h);
 //   - save backups: zips of the game's user folder (<files>/.local/share/wwe2k15) without the installed DLC.
 // Progress and cancel work like LauncherNative's (progress() / cancel()), so the launcher's dialog is unchanged.
-package io.github.xav12k.wwe2k15;
+package com.wwe2k15.volvisionmods;
 
 import java.io.File;
 import java.io.FileInputStream;

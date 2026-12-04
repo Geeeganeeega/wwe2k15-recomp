@@ -3,7 +3,7 @@
 // chosen page on the right, over a big red X, with slanted highlights like the game's menus. In WWE 2K15 red.
 // Pages: PLAY (game files, title update, DLC), GRAPHICS, GAME, CONTROLS, SAVES, UPDATES.
 // The settings reach the game as command-line arguments in launch_options.txt (WWE2K15Activity reads it).
-package io.github.xav12k.wwe2k15;
+package com.wwe2k15.volvisionmods;
 
 import android.app.Activity;
 import android.app.AlertDialog;

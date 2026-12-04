@@ -1,7 +1,7 @@
 // WWE 2K15 Android: the game's activity. SDL's activity (org.libsdl.app, zlib licence, from the SDK) owns the window,
 // input and sound; this class names the native libraries, the app's files folder and the run's arguments, and adds
 // the touch controls. Layout from the WWE '13 Android port (dzepdzep/wwe13-recomp-android, BSD 3-Clause).
-package io.github.xav12k.wwe2k15;
+package com.wwe2k15.volvisionmods;
 
 import android.content.pm.ActivityInfo;
 import android.os.Bundle;
