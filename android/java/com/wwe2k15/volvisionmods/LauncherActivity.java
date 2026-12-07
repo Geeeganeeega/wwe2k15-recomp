@@ -516,6 +516,9 @@ public class LauncherActivity extends Activity {
         settings.addView(spinnerRow("Crowd", new String[] {"Full (drawn in batches: faster, looks the same)",
                 "Lighter (a fifth of the crowd: faster still)", "Off (empty arena: fastest)"},
                 prefs.getInt("crowd", 0), i -> prefs.edit().putInt("crowd", i).apply()));
+        settings.addView(checkbox("Lean graphics settings (test, for Mali phones): uses only the short list of GPU settings "
+                + "the WWE 2K17 port runs with, and skips the rest. Try it if the game is slow or glitchy on a Mali phone",
+                prefs.getBoolean("lean_profile", false), c -> prefs.edit().putBoolean("lean_profile", c).apply()));
         settings.addView(checkbox("Battery saver (cooler phone, longer battery): picture drawn at 540p at most, lighter "
                 + "crowd, wrestler shadows off, no 120 FPS. Your other choices stay saved", prefs.getBoolean("battery_saver", false),
                 c -> prefs.edit().putBoolean("battery_saver", c).apply()));
@@ -1545,6 +1548,7 @@ public class LauncherActivity extends Activity {
             if (prefs.getBoolean("wait_shaders", false)) a.add("--async_shader_compilation=false");  // (as the 2K17 port)
             a.add("--wwe2k15_native_2k16=" + prefs.getBoolean("native_2k16", false));  // port/src/android_gpu_profile.h
             a.add("--wwe2k15_more_2k14_fixes=" + prefs.getBoolean("more_fixes", true));  // port/src/android_gpu_profile.h
+            a.add("--wwe2k15_lean_profile=" + prefs.getBoolean("lean_profile", false));  // port/src/android_gpu_profile.h
             a.add("--vulkan_frames_queued=" + prefs.getInt("frames_queued", 3));  // SDK patch 225
             a.add("--xam_fake_live=" + prefs.getBoolean("online", false));  // SDK patch 219 (online revival)
             a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
