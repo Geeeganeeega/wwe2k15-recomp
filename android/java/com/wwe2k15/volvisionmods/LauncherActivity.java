@@ -516,9 +516,6 @@ public class LauncherActivity extends Activity {
         settings.addView(spinnerRow("Crowd", new String[] {"Full (drawn in batches: faster, looks the same)",
                 "Lighter (a fifth of the crowd: faster still)", "Off (empty arena: fastest)"},
                 prefs.getInt("crowd", 0), i -> prefs.edit().putInt("crowd", i).apply()));
-        settings.addView(checkbox("Battery saver (cooler phone, longer battery): picture drawn at 540p at most, lighter "
-                + "crowd, wrestler shadows off, no 120 FPS. Your other choices stay saved", prefs.getBoolean("battery_saver", false),
-                c -> prefs.edit().putBoolean("battery_saver", c).apply()));
         settings.addView(spinnerRow("Frames queued (how far ahead the GPU may work)", new String[] {
                 "3 (smoothest, default)", "2 (a bit less delay)", "1 (least delay, may stutter)"},
                 3 - prefs.getInt("frames_queued", 3) , i -> prefs.edit().putInt("frames_queued", 3 - i).apply()));
@@ -1521,15 +1518,12 @@ public class LauncherActivity extends Activity {
             if (tuPackage || new File(GameFiles.updateDir(), "default.xexp").isFile())
                 a.add("--update_data_root=" + GameFiles.updateDir().getAbsolutePath());
 
-            boolean saver = prefs.getBoolean("battery_saver", false);
             int res = Math.max(0, Math.min(RES_HEIGHTS.length - 1, prefs.getInt("resolution", 3)));
-            if (saver) res = Math.min(res, 2);  // 540p at most
             int h = RES_HEIGHTS[res];
             int scale = h > 720 ? 2 : 1;
             a.add("--resolution_scale=" + scale);
             a.add("--gpu_native_truth_draw_height=" + (h >= 720 * scale ? 0 : h));
             int fps = Math.max(0, Math.min(5, prefs.getInt("frame_rate2", 0)));
-            if (saver && fps == 5) fps = 4;  // no 120 FPS: Smooth (up to 60)
             a.add("--wwe2k15_60fps=" + (fps == 0 || fps == 1 || fps == 4 || fps == 5));  // entrances at 60
             a.add("--wwe2k15_step30=" + (fps == 0 ? 2 : fps == 2 ? 1 : 0));  // real-speed 30: auto / always / off
             // Smooth: the game step follows the real frame time (with 120 FPS too, so 90-120 stays real speed)
@@ -1540,7 +1534,7 @@ public class LauncherActivity extends Activity {
             if (prefs.getBoolean("upscaler", false)) a.add("--present_effect=sgsr");
             a.add("--wwe2k15_thermal_guard=" + prefs.getBoolean("thermal_guard", true));
             a.add("--wwe2k15_pacing=" + (prefs.getBoolean("pacing_fast", false) ? 1 : 0));
-            a.add("--gpu_dynamic_shadows=" + (!saver && prefs.getBoolean("shadows", false)));
+            a.add("--gpu_dynamic_shadows=" + prefs.getBoolean("shadows", false));
             a.add("--gpu_depth_of_field=" + prefs.getBoolean("dof", false));  // (the 2K16 port's DoF option)
             if (prefs.getBoolean("wait_shaders", false)) a.add("--async_shader_compilation=false");  // (as the 2K17 port)
             a.add("--wwe2k15_native_2k16=" + prefs.getBoolean("native_2k16", false));  // port/src/android_gpu_profile.h
@@ -1573,7 +1567,6 @@ public class LauncherActivity extends Activity {
                 a.add("--gpu_native_index_no_restart=true");
             }
             int crowd = prefs.getInt("crowd", 0);  // port/src/crowd_batch.cpp
-            if (saver && crowd == 0) crowd = 1;  // lighter crowd
             a.add("--wwe2k15_crowd=" + (crowd == 2 ? 0 : crowd == 1 ? 2 : 1));
             if (crowd == 1) {  // the WWE 2K16 Android port's Adreno default: 20 % of the crowd, far members culled
                 a.add("--gpu_scene_crowd_cull=2");
