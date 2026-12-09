@@ -106,66 +106,6 @@ inline const std::vector<KV>& NativeFlags() {
   return f;
 }
 
-REXCVAR_DEFINE_BOOL(wwe2k15_lean_profile, false, "wwe2k15",
-                    "Apply only the lean GPU settings (the set the WWE 2K17 port runs at 60 FPS on Mali phones) and skip the rest of the list");
-
-// The settings kept in the lean profile: the names the 2K17 port sets, plus the ones this game needs (stale-texture guard,
-// shader compile, DXT1->ASTC on GPUs without BC, created attires).
-inline bool InLeanProfile(const std::string& name) {
-  static const char* const kLean[] = {
-      "async_shader_compilation",
-      "gpu_allow_invalid_fetch_constants",
-      "gpu_fast_clear",
-      "gpu_native",
-      "gpu_native_gpu_timers",
-      "gpu_native_report_frames",
-      "gpu_native_truth",
-      "gpu_native_truth_batch_fills",
-      "gpu_native_truth_batch_rename",
-      "gpu_native_truth_batch_resolves",
-      "gpu_native_truth_color_none",
-      "gpu_native_truth_defer_dest_use",
-      "gpu_native_truth_direct_resolve_full_1x",
-      "gpu_native_truth_fill_direct",
-      "gpu_native_truth_fill_rename_check",
-      "gpu_native_truth_host_rt",
-      "gpu_native_truth_lazy_pass_deps",
-      "gpu_native_truth_lazy_pass_style",
-      "gpu_native_truth_pass_dont_care",
-      "gpu_native_truth_rename_depth",
-      "gpu_native_truth_skip_repeat_resolves",
-      "gpu_native_truth_skip_restores",
-      "gpu_native_truth_skip_writeback",
-      "gpu_request_ranges_fast",
-      "gpu_request_textures_skip_unchanged",
-      "gpu_type0_block_split",
-      "gpu_type0_bulk_writes",
-      "gpu_upload_skip_unchanged",
-      "gpu_vblank_precise_timer",
-      "readback_resolve_attire_latch",
-      "resolution_scale",
-      "vulkan_async_submit",
-      "vulkan_async_swap",
-      "vulkan_constants_dynamic_offsets",
-      "vulkan_deferred_descriptor_writes",
-      "vulkan_merge_adjacent_barriers",
-      "vulkan_require_fill_mode_non_solid",
-      "vulkan_require_vertex_pipeline_stores_and_atomics",
-      "vulkan_reuse_texture_bindings",
-      "vulkan_sampler_param_cache",
-      "vulkan_submit_on_wait",
-      "vulkan_system_constants_skip",
-      "vulkan_texture_load_direct_unscaled",
-      "vulkan_texture_load_direct_unscaled_any_page",
-      "vulkan_texture_sample_written_early",
-      "vulkan_texture_transcode",
-      "vulkan_vertex_residency_cache_off",
-      "vulkan_viewport_info_cache"};
-  for (const char* n : kLean)
-    if (name == n) return true;
-  return false;
-}
-
 inline void Apply() {
   const int renderer = REXCVAR_GET(wwe2k15_renderer);
   std::vector<KV> set = {
@@ -253,13 +193,6 @@ inline void Apply() {
       };
       set.insert(set.end(), k16.begin(), k16.end());
     }
-  }
-  if (REXCVAR_GET(wwe2k15_lean_profile)) {
-    std::vector<KV> lean;
-    for (const auto& kv : set)
-      if (InLeanProfile(kv.first)) lean.push_back(kv);
-    REXLOG_INFO("[wwe2k15][gpu] lean profile: {} of {} settings kept", lean.size(), set.size());
-    set = lean;
   }
   int applied = 0;
   std::string failed, kept;
