@@ -93,7 +93,7 @@ inline const std::vector<KV>& NativeFlags() {
       // - present_display_timing: presents paced to the display's refresh (VK_GOOGLE_display_timing; 60 FPS on a 120 Hz
       //   screen = every 2nd refresh, evenly). framerate_hook.cpp feeds present_target_fps the game's 60 / 30.
       // - gpu_scene_crowd_density_track: below 100 % crowd the same fans stay from frame to frame (no flicker).
-      KV{"timer_queue_sleep", "true"},  // SDK patch 217: the kernel timer thread sleeps instead of spinning (heat)
+      KV{"timer_queue_sleep", "true"},  // SDK patch 122 (from the 2K14 port): the kernel timer thread sleeps until its next timer is due instead of spinning (heat)
       KV{"present_keep_paint_pipeline", "true"}, KV{"present_display_timing", "true"},
       KV{"gpu_scene_crowd_density_track", "true"},
       KV{"vulkan_async_skip_incomplete_frames_max", "8"},  // SDK patch 216 (2K16): held frames stop turning fades black
