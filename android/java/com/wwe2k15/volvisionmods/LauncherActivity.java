@@ -516,6 +516,9 @@ public class LauncherActivity extends Activity {
         settings.addView(spinnerRow("Crowd", new String[] {"Full (drawn in batches: faster, looks the same)",
                 "Lighter (a fifth of the crowd: faster still)", "Off (empty arena: fastest)"},
                 prefs.getInt("crowd", 0), i -> prefs.edit().putInt("crowd", i).apply()));
+        settings.addView(spinnerRow("Frames queued (how far ahead the GPU may work)", new String[] {
+                "3 (smoothest, default)", "2 (a bit less delay)", "1 (least delay, may stutter)"},
+                3 - prefs.getInt("frames_queued", 3) , i -> prefs.edit().putInt("frames_queued", 3 - i).apply()));
         settings.addView(checkbox("Wrestler shadows (the moving shadows on the mat; off is much faster on phones)",
                 prefs.getBoolean("shadows", false), c -> prefs.edit().putBoolean("shadows", c).apply()));
         settings.addView(checkbox("Streak fix (light, NATIVE): for the long stretched lines across the ring with the "
@@ -1536,6 +1539,7 @@ public class LauncherActivity extends Activity {
             if (prefs.getBoolean("wait_shaders", false)) a.add("--async_shader_compilation=false");  // (as the 2K17 port)
             a.add("--wwe2k15_native_2k16=" + prefs.getBoolean("native_2k16", false));  // port/src/android_gpu_profile.h
             a.add("--wwe2k15_more_2k14_fixes=" + prefs.getBoolean("more_fixes", true));  // port/src/android_gpu_profile.h
+            a.add("--vulkan_frames_queued=" + prefs.getInt("frames_queued", 3));  // SDK patch 225
             a.add("--xam_fake_live=" + prefs.getBoolean("online", false));  // SDK patch 219 (online revival)
             a.add("--wwe2k15_force_no_msaa=" + (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("no_msaa", true)));
             if (prefs.getInt("renderer", 0) == 0 && prefs.getBoolean("black_fix", true)) {
